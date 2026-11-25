@@ -1,0 +1,5 @@
+# Dépendances des étapes Bronze et Silver
+requests>=2.31,<3
+pandas>=2.2,<4
+pyarrow>=17,<25
+ollama>=0.5,<1

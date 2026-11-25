@@ -1,0 +1,73 @@
+# Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environnements et configuration locale
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+secrets.toml
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+service-account*.json
+*_credentials.json
+*_secret*
+*_secrets*
+
+# Données locales générées : ne publier que les jeux Bronze et Silver validés
+/data/**
+!/data/**/
+!/data/**/.gitkeep
+!/data/bronze/questions_raw.csv
+!/data/silver/questions_clean.parquet
+/data/bronze/collection_state.json
+/data/bronze/collection_pending.json
+
+# Fichiers temporaires et journaux
+*.tmp
+*.temp
+*.swp
+*.bak
+*.log
+*.out
+tmp/
+temp/
+*.pid
+
+# Modèles LLM et artefacts de modèles
+models/
+ollama/
+*.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.model
+*.ggml
+
+# DuckDB et sorties dbt
+*.duckdb
+*.duckdb.wal/
+target/
+logs/
+dbt_packages/
+
+# Éditeurs et systèmes
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
