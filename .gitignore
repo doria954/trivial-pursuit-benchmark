@@ -49,6 +49,8 @@ temp/
 
 # Modèles LLM et artefacts de modèles
 models/
+!dbt_project/models/
+!dbt_project/models/**
 ollama/
 *.gguf
 *.safetensors
@@ -65,6 +67,7 @@ ollama/
 target/
 logs/
 dbt_packages/
+dbt_project/.user.yml
 
 # Éditeurs et systèmes
 .vscode/

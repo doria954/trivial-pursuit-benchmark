@@ -1,0 +1,49 @@
+version: 2
+
+sources:
+  - name: silver_snapshot
+    description: Copies cohérentes et locales des fichiers Silver utilisés pour un build dbt.
+    schema: silver_snapshot
+    tables:
+      - name: questions
+        description: Questions Silver, copiées sans transformation.
+        meta:
+          external_location: "read_parquet('data/gold/source_snapshots/questions_clean.parquet')"
+        columns:
+          - name: question_id
+            description: Identifiant stable d'une question.
+            data_tests:
+              - not_null
+              - unique
+      - name: ai_responses_local
+        description: Photographie des réponses Ollama au début du build.
+        meta:
+          external_location: "read_parquet('data/gold/source_snapshots/ai_responses_local.parquet')"
+        columns:
+          - name: question_id
+            data_tests:
+              - not_null
+          - name: model_name
+            data_tests:
+              - not_null
+          - name: prompt_id
+            data_tests:
+              - not_null
+      - name: ai_responses_remote
+        description: Fichier courant Gemma-4-12b; les sauvegardes ne sont jamais lues.
+        meta:
+          external_location: "read_parquet('data/gold/source_snapshots/ai_responses_gemma4.parquet')"
+        columns:
+          - name: question_id
+            data_tests:
+              - not_null
+          - name: model_name
+            data_tests:
+              - not_null
+          - name: prompt_id
+            data_tests:
+              - not_null
+      - name: experimental_responses
+        description: Résultats expérimentaux copiés depuis Silver après une expérience.
+        meta:
+          external_location: "read_parquet('data/gold/source_snapshots/experiments/*.parquet', union_by_name = true)"

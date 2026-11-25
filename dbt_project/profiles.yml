@@ -1,0 +1,10 @@
+trivial_pursuit_benchmark:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: data/gold/benchmark.duckdb
+      schema: main
+      threads: 1
+      settings:
+        memory_limit: 1GB

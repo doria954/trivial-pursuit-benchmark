@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: mart_experiment_prompt_performance
+    description: Accuracy brute et pondérée sur l'échantillon expérimental admissible.
+    columns:
+      - name: experiment_id
+        data_tests: [not_null]
+      - name: weighted_accuracy
+      - name: theoretical_random_accuracy
+      - name: raw_sample_accuracy
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [experiment_id, model_name, prompt_id, prompt_version]
+
+  - name: mart_experiment_response_time
+    description: Latences descriptives de l'expérience; pas une mesure statistique de gain modèle.
+    columns:
+      - name: p50_response_time_seconds
+        data_tests: [not_null]
+      - name: p95_response_time_seconds
+        data_tests: [not_null]
+      - name: p99_response_time_seconds
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [experiment_id, model_name, prompt_id, prompt_version]

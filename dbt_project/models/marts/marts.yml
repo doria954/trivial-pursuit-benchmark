@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: mart_global_performance
+    description: Indicateurs globaux par modèle et prompt, avec couverture sur le Silver complet.
+    columns:
+      - name: model_name
+        data_tests: [not_null]
+      - name: prompt_id
+        data_tests: [not_null]
+      - name: accuracy
+        description: Bonnes réponses divisées par les réponses sans erreur technique; formats invalides inclus au dénominateur.
+      - name: dataset_coverage_rate
+        description: Questions terminées sans erreur technique divisées par les 5 299 questions Silver.
+      - name: format_compliance_rate
+        description: Réponses au format attendu divisées par les réponses sans erreur technique.
+      - name: technical_error_rate
+        description: Erreurs techniques divisées par les enregistrements d'évaluation tentés.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, execution_conditions]
+
+  - name: mart_category_performance
+    description: Accuracy, format, erreurs et couverture par catégorie.
+    columns:
+      - name: category
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, category]
+
+  - name: mart_difficulty_performance
+    description: Accuracy, format, erreurs et couverture par difficulté.
+    columns:
+      - name: difficulty
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [easy, medium, hard]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, difficulty]
+
+  - name: mart_question_type
+    description: Accuracy, format, erreurs et couverture par type de question.
+    columns:
+      - name: question_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [multiple, boolean]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, question_type]
+
+  - name: mart_model_performance
+    description: Comparaison de chaque modèle sur tout son périmètre et sur les questions terminées communes.
+    columns:
+      - name: common_questions
+        description: Nombre de questions terminées sans erreur pour tous les modèles du prompt.
+        data_tests: [not_null]
+      - name: common_accuracy
+        description: Accuracy calculée seulement sur l'intersection commune des questions.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, execution_conditions]
+
+  - name: mart_prompt_performance
+    description: Indicateurs regroupés par modèle et version de prompt.
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id]
+
+  - name: mart_response_time
+    description: Moyenne, médiane et percentile 95 des latences client, par modèle et prompt.
+    columns:
+      - name: mean_response_time_seconds
+        data_tests: [not_null]
+      - name: median_response_time_seconds
+        data_tests: [not_null]
+      - name: p95_response_time_seconds
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, execution_conditions]
+
+  - name: mart_answer_quality
+    description: Volumes et parts des réponses correctes, incorrectes, invalides ou en erreur.
+    columns:
+      - name: evaluation_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [correct, incorrect_answer, format_invalid, technical_error]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [model_name, prompt_id, evaluation_status]
+
+  - name: mart_answer_position_performance
+    description: Performance stricte et pondérée par position correcte et dimension, avec baseline calculée sur les mêmes questions.
+    columns:
+      - name: analysis_scope
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [complete, experiment]
+      - name: correct_position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+      - name: random_baseline_accuracy
+        data_tests: [not_null]
+      - name: weighted_random_baseline
+        data_tests: [not_null]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [analysis_scope, experiment_id, model_name, prompt_id, category, difficulty, question_type, correct_position, choice_count]

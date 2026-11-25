@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: stg_questions
+    description: Schéma Silver nettoyé et typé pour les analyses.
+    columns:
+      - name: question_id
+        description: Identifiant stable de la question.
+        data_tests:
+          - not_null
+          - unique
+      - name: category
+        data_tests:
+          - not_null
+      - name: difficulty
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [easy, medium, hard]
+      - name: question_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [multiple, boolean]
+
+  - name: stg_ai_responses
+    description: Résultats locaux et distants harmonisés avec leurs conditions d'exécution.
+    columns:
+      - name: question_id
+        data_tests:
+          - not_null
+      - name: model_name
+        data_tests:
+          - not_null
+      - name: prompt_id
+        data_tests:
+          - not_null
+      - name: provider
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Ollama, LM Studio]
+      - name: response_time_seconds
+        data_tests:
+          - not_null
+      - name: execution_concurrency
+        data_tests:
+          - not_null
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [question_id, model_name, prompt_id]

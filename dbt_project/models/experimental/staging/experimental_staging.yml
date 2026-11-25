@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_experiment_responses
+    description: Résultats d'expériences séparés des benchmarks complets, avec strates et poids.
+    columns:
+      - name: experiment_id
+        data_tests: [not_null]
+      - name: source_sha256
+        data_tests: [not_null]
+      - name: question_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_questions')
+                field: question_id
+      - name: model_name
+        data_tests: [not_null]
+      - name: prompt_id
+        data_tests: [not_null]
+      - name: prompt_version
+        data_tests: [not_null]
+      - name: sampling_weight
+        data_tests: [not_null]
+      - name: choice_order_sha256
+        data_tests: [not_null]
+      - name: thinking_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  - zero_reasoning_tokens_reported
+                  - nonzero_reasoning_tokens_reported
+                  - reasoning_metadata_unavailable
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              [experiment_id, question_id, model_name, prompt_id, prompt_version]

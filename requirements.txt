@@ -1,5 +1,18 @@
-# Dépendances des étapes Bronze et Silver
+# Dépendances Python des étapes Bronze, Silver et de l'inférence Ollama locale
 requests>=2.31,<3
 pandas>=2.2,<4
 pyarrow>=17,<25
 ollama>=0.5,<1
+
+# Entrepôt analytique local et transformations dbt sur DuckDB
+duckdb>=1.4.4,<1.5
+dbt-core>=1.11,<1.12
+dbt-duckdb>=1.11,<1.12
+
+# Analyse statistique: intervalles, tests appariés et correction de Holm
+scipy>=1.15,<2
+statsmodels>=0.14.5,<0.16
+
+# Tableau de bord analytique local
+streamlit>=1.50,<2
+plotly>=5.24,<7

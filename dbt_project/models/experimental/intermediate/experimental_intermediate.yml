@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: int_experiment_results
+    description: Réponses expérimentales jointes aux questions, au niveau question-modèle-prompt-version.
+    columns:
+      - name: question_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_questions')
+                field: question_id
+      - name: experiment_id
+        data_tests: [not_null]
+      - name: sampling_weight
+        data_tests: [not_null]
+      - name: evaluation_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [correct, incorrect_answer, invalid_letter, format_invalid, technical_error]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              [experiment_id, question_id, model_name, prompt_id, prompt_version]

@@ -1,0 +1,61 @@
+version: 2
+
+models:
+  - name: int_benchmark_results
+    description: Une ligne par question, modèle et prompt évalués; aucune ligne n'est créée pour une question encore absente.
+    columns:
+      - name: question_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_questions')
+                field: question_id
+      - name: model_name
+        data_tests:
+          - not_null
+      - name: prompt_id
+        data_tests:
+          - not_null
+      - name: evaluation_status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [correct, incorrect_answer, format_invalid, technical_error]
+      - name: dataset_questions
+        data_tests:
+          - not_null
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [question_id, model_name, prompt_id]
+
+  - name: int_answer_position
+    description: Réponses et positions reconstruites depuis le texte de prompt conservé; les sorties invalides n'ont pas de lettre sélectionnée.
+    columns:
+      - name: question_id
+        data_tests: [not_null]
+      - name: correct_letter
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [A, B, C, D]
+      - name: correct_position
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+      - name: choice_count
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [2, 4]
+      - name: position_reconstructed
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true]
+    data_tests:
+      - unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [analysis_scope, experiment_id, question_id, model_name, prompt_id]
