@@ -135,7 +135,7 @@ La validation définitive de Gold porte sur **12 598 évaluations** : 10 598 pou
 
 Les 19 réponses Gemma 4 hors format restent comptées comme incorrectes; elles ne sont pas des erreurs techniques.
 
-La base, les photographies, les journaux, les réponses d’inférence et les sorties dbt sont des artefacts locaux ignorés par Git. Un clone seul contient le code et les questions OpenTDB mais ne peut pas afficher ou reconstruire les résultats finaux sans les Parquet de réponses validés. Une fois les Parquet de résultats présents localement, la reconstruction Gold ne nécessite aucun appel API. Les détails de métriques et l'avancement sont dans `documentation/CURRENT.md` et les choix sont consignés dans `documentation/DECISIONS.md`.
+La base, les photographies, les journaux, les cinq réponses distantes et les sorties dbt sont des artefacts locaux ignorés par Git. Le Parquet Gemma 3 local est inclus dans le dépôt; un clone ne peut toutefois pas afficher ou reconstruire les résultats complets sans les cinq autres Parquet validés. Une fois les Parquet de résultats présents localement, la reconstruction Gold ne nécessite aucun appel API. Les détails de métriques et l'avancement sont dans `documentation/CURRENT.md` et les choix sont consignés dans `documentation/DECISIONS.md`.
 
 ## Étape 5 — Expérience de prompt sur 500 questions
 
@@ -250,7 +250,7 @@ La comparaison des modèles inclut l'analyse de position : lettres A–D choisie
 
 Cette procédure reconstruit Gold et les trois runs statistiques attendus par le dashboard, sans lancer de benchmark ni appeler une API. Elle nécessite les sept Parquet Silver définitifs. Le fichier `data/local_distribution/silver-reconstruction-v1.zip` est préparé dans l'environnement de livraison, mais est volontairement ignoré par Git car il contient les cinq sorties du serveur du professeur dont la redistribution n'est pas autorisée de façon vérifiable. Il faut obtenir ces cinq fichiers par transfert local autorisé (par exemple auprès de l'équipe du projet); le dépôt GitHub fournit déjà les questions et la réponse Gemma 3 locale, mais pas les cinq réponses distantes.
 
-Le paquet contient les questions nettoyées et les six Parquet de réponses Gemma 3, Gemma 4 et des quatre stratégies. Il fait 2 170 866 octets. L'archive inclut `MANIFEST.json`, `SHA256SUMS` et `DATA_NOTICE.txt`. L'attribution OpenTDB est incluse. Les termes du service d'inférence du professeur doivent être vérifiés avant toute redistribution publique des réponses.
+Le paquet contient les questions nettoyées et les six Parquet de réponses Gemma 3, Gemma 4 et des quatre stratégies. Il fait 2 171 137 octets. L'archive inclut `MANIFEST.json`, `SHA256SUMS` et `DATA_NOTICE.txt`. L'attribution OpenTDB est incluse. Les termes du service d'inférence du professeur doivent être vérifiés avant toute redistribution publique des cinq réponses distantes.
 
 ### 1. Installer le projet et récupérer Silver
 
@@ -267,7 +267,7 @@ Transférer l'archive autorisée `silver-reconstruction-v1.zip` dans `data/local
 
 ```bash
 sha256sum data/local_distribution/silver-reconstruction-v1.zip
-# Empreinte attendue : cdf7259aab64e0fca317dd8170e95dc6e857a9d94f35476d5394e27b678fa3e3
+# Empreinte attendue : fe52d5477f917995ec5dde6478d24ece0c903193e0a91be0533ddd6b55dd6f2d
 python -m zipfile -e data/local_distribution/silver-reconstruction-v1.zip .
 sha256sum -c data/local_distribution/SHA256SUMS
 ```

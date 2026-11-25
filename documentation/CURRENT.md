@@ -5,7 +5,7 @@
 ## Livraison et reproductibilité
 
 - Le corpus conservé contient **5 299 questions**, **24 catégories**, **4 510 QCM** et **789 vrai/faux**. Le jeton de collecte a été épuisé. Le collecteur imprimait les compteurs OpenTDB au début et à la fin, mais les preuves conservées n'archivent pas ces compteurs historiques; l'exhaustivité du catalogue global n'est donc pas démontrable.
-- Un paquet local `data/local_distribution/silver-reconstruction-v1.zip` (2 170 866 octets) et son manifeste SHA-256 couvrent les sept Parquet indispensables (questions + six fichiers de réponses). Le paquet a été vérifié localement, mais il reste ignoré par Git.
+- Un paquet local `data/local_distribution/silver-reconstruction-v1.zip` (2 171 137 octets) et son manifeste SHA-256 couvrent les sept Parquet indispensables (questions + six fichiers de réponses). Le paquet a été vérifié localement, mais il reste ignoré par Git.
 - OpenTDB indique CC BY-SA 4.0 pour les données API; l'attribution est conservée. La réponse Gemma 3, générée localement avec Ollama, est distribuée séparément avec cette attribution; Google indique ne pas revendiquer les sorties Gemma 3 et laisse leur usage sous la responsabilité de l'utilisateur. Les termes ou l'autorisation du serveur d'inférence du professeur ne sont pas disponibles : les cinq réponses obtenues via ce serveur restent locales et doivent être transférées séparément.
 - Reconstruction isolée validée depuis un clone de travail et le paquet local : photographie des sources, `dbt build` avec modèles expérimentaux activés (**17 modèles, 79 tests réussis**), puis trois analyses sous les identifiants de référence. Le Gold de travail principal n'a pas été modifié par cette validation.
 - La Vue d'ensemble fournit aussi une analyse du biais de position. Elle peut être lancée seule avec `streamlit run dashboard/single_page.py`; l'application à six pages reste accessible avec `streamlit run dashboard/app.py`.
@@ -50,7 +50,7 @@ Les résultats du protocole initial restent inchangés : Gemma 3 **2 207/5 299 (
 | Fonctionnalité complémentaire | Latences détaillées | Boxplots sur les durées mesurées, extrêmes conservés et échelle logarithmique facultative; infrastructure décrite comme facteur de confusion. |
 | Livraison GitHub | Secrets, historique et disponibilité des données | `.env` ignoré et `.env.example` sans secret; réponses d'inférence et Gold locales/ignorées. Le clone seul ne reconstruit pas les métriques : fichiers de résultats Silver requis ou nouvelle inférence avec accès au serveur. Inspection visuelle dans le navigateur à effectuer manuellement. |
 
-La base DuckDB et les Parquet de réponses sont des artefacts locaux et non livrés dans Git. Le code peut reconstruire Gold sans appel API lorsque les Parquet de résultats Silver sont présents. Sans eux, l'application n'a pas les faits expérimentaux nécessaires et ne doit pas afficher de données substitutives.
+La base DuckDB et les cinq Parquet de réponses distantes sont des artefacts locaux et non livrés dans Git. Le Parquet de réponses Gemma 3 local est suivi avec attribution. Le code peut reconstruire Gold sans appel API lorsque les cinq fichiers distants sont présents dans Silver. Sans eux, l'application n'a pas les faits expérimentaux nécessaires et ne doit pas afficher de données substitutives.
 
 ## Résultats appariés des modèles
 
