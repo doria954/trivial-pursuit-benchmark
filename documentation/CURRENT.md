@@ -31,14 +31,16 @@ Les résultats du protocole initial restent inchangés : Gemma 3 **2 207/5 299 (
 
 ## Audit du cahier des charges et limites de livraison
 
-| Exigence | État observé |
-| --- | --- |
-| OpenTDB, Bronze CSV, Silver Parquet et normalisation | 5 299 questions uniques collectées dans le périmètre du projet; CSV brut et Parquet ZSTD nettoyé. Ce chiffre décrit le corpus collecté, pas l'ensemble global et évolutif d'OpenTDB. Attribution CC BY-SA 4.0 inscrite dans le README. |
-| Réponses IA et latence en secondes | `ai_answer`, `ai_correct`, `format_valid` et `response_time_seconds` sont conservés; résultats locaux Ollama et distants LM Studio séparés. |
-| Gold, DuckDB/dbt et indicateurs métiers | 17 modèles, lignage `sources → staging → intermediate → marts`, 79 tests réussis; statistiques append-only conservées dans leur schéma Python séparé. |
-| Prompts, statistiques et baseline | 4 stratégies sur 500 questions communes; baseline 1/k et écarts par dimensions; mesures brutes/pondérées, IC, tests appariés et JSON strict/diagnostic distincts. |
-| Dashboard | Six pages Streamlit, thème cohérent, lecture seule, filtres/CSV, analyse de position et boxplots; contrôles AppTest sur les six pages. Inspection visuelle dans le navigateur à effectuer manuellement. |
-| GitHub et données nécessaires | `.env` ignoré et `.env.example` vide de secret; les réponses d'inférence et Gold sont locales et ignorées par Git. Un clone seul ne reconstruit donc pas les métriques finales : les Parquet de réponses Silver doivent être fournis localement ou les benchmarks distants relancés avec accès au serveur. |
+| Nature | Exigence | État observé |
+| --- | --- | --- |
+| Obligatoire | OpenTDB, Bronze CSV, Silver Parquet et normalisation | 5 299 questions uniques collectées dans le périmètre du projet; CSV brut et Parquet ZSTD nettoyé. Ce chiffre décrit le corpus collecté, pas l'ensemble global et évolutif d'OpenTDB. Attribution CC BY-SA 4.0 inscrite dans le README. |
+| Obligatoire | Réponses IA et latence en secondes | `ai_answer`, `ai_correct`, `format_valid` et `response_time_seconds` sont conservés; résultats locaux Ollama et distants LM Studio séparés. |
+| Obligatoire | Gold, DuckDB/dbt et indicateurs métiers | 17 modèles, lignage `sources → staging → intermediate → marts`, 79 tests réussis; statistiques append-only conservées dans leur schéma Python séparé. |
+| Obligatoire | Dashboard, documentation et reproductibilité | Six pages Streamlit, thème cohérent, lecture seule, filtres/CSV; commandes et limites documentées. Un clone a besoin des Parquet de réponses Silver locaux pour reconstruire les résultats. |
+| Fonctionnalité complémentaire | Stratégies de prompt et inférence statistique | 4 stratégies sur 500 questions communes; résultats bruts/pondérés, IC et tests appariés distincts; JSON strict et diagnostic secondaire séparés. |
+| Fonctionnalité complémentaire | Baseline aléatoire et biais de position | Baseline 1/k et deltas par dimensions; positions reconstruites pour les 12 598 évaluations; fréquences A–D, mesures QCM/vrai-faux et formats invalides. |
+| Fonctionnalité complémentaire | Latences détaillées | Boxplots sur les durées mesurées, extrêmes conservés et échelle logarithmique facultative; infrastructure décrite comme facteur de confusion. |
+| Livraison GitHub | Secrets, historique et disponibilité des données | `.env` ignoré et `.env.example` sans secret; réponses d'inférence et Gold locales/ignorées. Le clone seul ne reconstruit pas les métriques : fichiers de résultats Silver requis ou nouvelle inférence avec accès au serveur. Inspection visuelle dans le navigateur à effectuer manuellement. |
 
 La base DuckDB et les Parquet de réponses sont des artefacts locaux et non livrés dans Git. Le code peut reconstruire Gold sans appel API lorsque les Parquet de résultats Silver sont présents. Sans eux, l'application n'a pas les faits expérimentaux nécessaires et ne doit pas afficher de données substitutives.
 
