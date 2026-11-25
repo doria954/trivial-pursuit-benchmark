@@ -51,9 +51,12 @@ L'application Streamlit multipage est présente dans `dashboard/`. Elle lit Gold
 ### Silver
 
 - Questions nettoyées : `data/silver/questions_clean.parquet`, compressées en ZSTD, 5 299 questions.
+- Couverture du corpus conservé : 24 catégories, 4 510 QCM et 789 questions vrai/faux. Il s'agit des questions collectées pour le projet; les preuves conservées ne permettent pas d'affirmer que le catalogue OpenTDB entier a été couvert.
 - Réponses locales : `data/silver/ai_responses.parquet`.
 - Réponses distantes : `data/silver/remote_responses/`, un fichier distinct par modèle et prompt. Les fichiers `.before-*` sont des sauvegardes historiques et ne sont pas analysés.
 - Le benchmark écrit ses réponses progressivement et remplace le Parquet de manière atomique. dbt ne lit donc pas directement ces fichiers susceptibles d'être réécrits.
+
+Le fichier de réponses Gemma 3 est produit localement avec Ollama. Les conditions Gemma 3 indiquent que Google ne revendique pas les sorties, sous responsabilité de l'utilisateur; ce fichier est suivi par Git avec l'attribution CC BY-SA 4.0 pour les questions OpenTDB conservées dans les prompts. Les cinq autres Parquet de réponses proviennent du serveur d'inférence fourni par le professeur. Ses conditions ne sont pas documentées dans le dépôt et aucune autorisation écrite de redistribution n'a été retrouvée : ces cinq fichiers restent ignorés par Git. Le paquet `data/local_distribution/silver-reconstruction-v1.zip` contient localement les sept Parquet nécessaires à Gold et aux analyses; il est ignoré par Git et doit être transféré séparément. Un manifeste SHA-256 permet de contrôler son contenu. Un clone Git seul ne suffit donc pas à reconstruire les résultats finaux.
 
 ### Photographies de sources
 
@@ -109,7 +112,7 @@ Les marts expérimentaux séparent l'accuracy brute observée de l'accuracy pond
 
 La validation finale du **26 novembre 2026** couvre sept fichiers de photographie inchangés (10 598 réponses principales et 2 000 réponses expérimentales). `dbt build` a réussi avec **17 modèles et 79 tests** : les 11 modèles et 45 tests historiques sont préservés, les quatre modèles expérimentaux et 23 tests sont maintenus, et deux modèles/11 tests ajoutent l'analyse de position. Les tables `statistics` ne sont pas gérées par dbt; avant et après le build, leurs 7 runs, 613 mesures, 45 tests statistiques et le run `prompt-study-json-diagnostic-v2-20261125` sont restés présents. Voir [`GOLD_INVENTORY.md`](GOLD_INVENTORY.md) pour les volumes et colonnes exposés au dashboard.
 
-Le tableau de bord local a besoin de `data/gold/benchmark.duckdb`, des fichiers de résultats Silver et des sept Parquet photographiés. Ces résultats de modèles et la base DuckDB sont des artefacts locaux ignorés par Git; un clone seul contient le code et les fichiers OpenTDB validés, pas les réponses d'inférence qui ont produit les métriques finales. La reconstruction exacte requiert donc de récupérer localement les Parquet de réponses déjà validés; elle ne nécessite aucun appel API une fois ces fichiers disponibles.
+Le tableau de bord local a besoin de `data/gold/benchmark.duckdb`, des fichiers de résultats Silver et des sept Parquet photographiés. Ces résultats de modèles et la base DuckDB sont des artefacts locaux ignorés par Git; un clone seul contient le code et les fichiers OpenTDB validés, pas les réponses d'inférence qui ont produit les métriques finales. La reconstruction exacte requiert donc de récupérer localement les Parquet de réponses déjà validés; elle ne nécessite aucun appel API une fois ces fichiers disponibles. Le README décrit l'extraction et la vérification du paquet, les commandes de photographie/dbt, les runs statistiques de référence et le lancement des deux modes du dashboard.
 
 ## Inférence et reproductibilité
 

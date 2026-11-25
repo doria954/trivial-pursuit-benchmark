@@ -14,6 +14,8 @@
 
 Le build dbt a été vérifié sur la photographie actuelle. Il n'a pas été relancé lors de cette validation : les 7 sources sont inchangées depuis le build réussi, et une reconstruction identique n'apporterait pas de validation supplémentaire.
 
+Pour un clone neuf, le paquet local des sept Parquet doit être transmis à part : l'autorisation de redistribution publique des cinq fichiers de réponses générées par le serveur du professeur n'a pas été établie. Le Parquet Gemma 3 local est suivi par Git avec l'attribution OpenTDB. Voir `README.md` pour les étapes de contrôle SHA-256, extraction et reconstruction. Les cinq réponses distantes et le paquet complet ne sont pas suivis par Git.
+
 ## Tables et champs disponibles
 
 Les tables de benchmark principal ont une ligne par question, modèle et prompt dans l'intermediate. Les lignes de l'expérience restent dans leur propre famille de schémas.

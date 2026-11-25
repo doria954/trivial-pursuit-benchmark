@@ -2,6 +2,12 @@
 
 Ce registre explique les choix qui influencent les données et leur interprétation. État au 26 novembre 2026.
 
+### Distribuer Silver avec contrôle de licence
+
+Les questions OpenTDB sont attribuées et identifiées sous CC BY-SA 4.0. Le fichier Gemma 3 provient d'une inférence locale Ollama; les conditions Gemma 3 précisent que Google ne revendique pas les sorties, tout en laissant leur usage sous la responsabilité de l'utilisateur. Il est donc distribué avec l'attribution OpenTDB. Les cinq autres fichiers de réponses IA ont été produits via le serveur d'inférence fourni par le professeur; les documents du projet ne précisent pas les termes de redistribution de ce service ni ne contiennent d'autorisation écrite. Ces cinq fichiers restent dans un paquet local ignoré, avec manifeste de tailles et SHA-256. Une autorisation documentée est requise avant leur publication. Conséquence : un clone public nécessite un transfert séparé des cinq réponses distantes pour reconstruire Gold, les statistiques et le dashboard sans nouveaux benchmarks.
+
+Le contenu de données du paquet comprend uniquement les sept sources nécessaires, avec un manifeste, des sommes SHA-256 et une notice d'attribution; il exclut sauvegardes, checkpoints, jetons, photographies Gold et DuckDB. Ses empreintes sont contrôlées avant extraction. Les données OpenTDB ne peuvent être présentées comme l'intégralité du catalogue : la collecte a atteint l'épuisement du jeton, mais les compteurs globaux annoncés avant et après la collecte n'ont pas été archivés.
+
 ## Données et architecture
 
 ### Séparer Bronze, Silver et Gold

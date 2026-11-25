@@ -2,6 +2,14 @@
 
 État relevé le **26 novembre 2026**. Les résultats ci-dessous proviennent des fichiers Silver définitifs et du dernier build Gold. Aucun benchmark ni appel modèle n'a été lancé pendant cette finalisation. Les métriques expérimentales portent sur l'échantillon stratifié de 500 questions; elles ne sont pas les résultats du dataset complet.
 
+## Livraison et reproductibilité
+
+- Le corpus conservé contient **5 299 questions**, **24 catégories**, **4 510 QCM** et **789 vrai/faux**. Le jeton de collecte a été épuisé. Le collecteur imprimait les compteurs OpenTDB au début et à la fin, mais les preuves conservées n'archivent pas ces compteurs historiques; l'exhaustivité du catalogue global n'est donc pas démontrable.
+- Un paquet local `data/local_distribution/silver-reconstruction-v1.zip` (2 170 866 octets) et son manifeste SHA-256 couvrent les sept Parquet indispensables (questions + six fichiers de réponses). Le paquet a été vérifié localement, mais il reste ignoré par Git.
+- OpenTDB indique CC BY-SA 4.0 pour les données API; l'attribution est conservée. La réponse Gemma 3, générée localement avec Ollama, est distribuée séparément avec cette attribution; Google indique ne pas revendiquer les sorties Gemma 3 et laisse leur usage sous la responsabilité de l'utilisateur. Les termes ou l'autorisation du serveur d'inférence du professeur ne sont pas disponibles : les cinq réponses obtenues via ce serveur restent locales et doivent être transférées séparément.
+- Reconstruction isolée validée depuis un clone de travail et le paquet local : photographie des sources, `dbt build` avec modèles expérimentaux activés (**17 modèles, 79 tests réussis**), puis trois analyses sous les identifiants de référence. Le Gold de travail principal n'a pas été modifié par cette validation.
+- La Vue d'ensemble fournit aussi une analyse du biais de position. Elle peut être lancée seule avec `streamlit run dashboard/single_page.py`; l'application à six pages reste accessible avec `streamlit run dashboard/app.py`.
+
 ## Terminé
 
 - L'accueil du dashboard a été enrichi en grande vue analytique; six pages sont conservées avec une navigation explicite. Les graphiques utilisent Gold, les couleurs sont cohérentes, les filtres et exports CSV sont disponibles. L'import `dashboard.*` résout la racine à partir du fichier de l'application. Les contrôles AppTest de navigation et d'interaction ont réussi; détails dans `documentation/SPECIFICATIONS/DASHBOARD.md`.

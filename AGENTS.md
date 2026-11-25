@@ -41,6 +41,10 @@
 
 - Bronze : 5 299 questions uniques collectées et validées.
 - Silver : 5 299 questions nettoyées, stockées au format Parquet avec compression ZSTD.
+- Le corpus OpenTDB conservé comprend 24 catégories, 4 510 QCM et 789 questions vrai/faux. Le jeton de collecte a été épuisé; les compteurs OpenTDB annoncés avant/après la collecte n'ont pas été archivés, donc ne pas revendiquer l'exhaustivité du catalogue.
+- La réponse Silver Gemma 3 (`data/silver/ai_responses.parquet`) est produite localement avec Ollama; les conditions Gemma 3 indiquent que Google ne revendique pas les sorties, sous responsabilité de l'utilisateur. Elle est distribuée avec l'attribution CC BY-SA 4.0 requise pour les questions OpenTDB enregistrées dans les prompts.
+- Les cinq Parquet de réponses obtenues via le serveur d'inférence du professeur restent locaux et ignorés par Git : leurs conditions de redistribution ne sont pas établies. Le paquet local `data/local_distribution/silver-reconstruction-v1.zip` les contient pour transfert séparé et reste lui-même ignoré.
+- Les seuls fichiers de données autorisés au suivi sont `data/bronze/questions_raw.csv`, `data/silver/questions_clean.parquet` et `data/silver/ai_responses.parquet`. Ne pas ajouter d'exception Git pour les autres réponses, photographies, checkpoints, fichiers de reprise ou bases DuckDB sans vérification des licences et autorisations.
 - Ollama 0.40.18 est installé et fonctionnel.
 - `gemma3:1b` a été téléchargé et testé avec succès.
 - Les modèles Ollama sont stockés dans `/mnt/d/ollama/models`.

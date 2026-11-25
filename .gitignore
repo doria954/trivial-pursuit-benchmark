@@ -33,6 +33,7 @@ service-account*.json
 !/data/**/.gitkeep
 !/data/bronze/questions_raw.csv
 !/data/silver/questions_clean.parquet
+!/data/silver/ai_responses.parquet
 /data/bronze/collection_state.json
 /data/bronze/collection_pending.json
 

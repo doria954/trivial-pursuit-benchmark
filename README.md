@@ -4,9 +4,9 @@ Projet académique finalisé de Mastère Big Data & IA : pipeline de Data Engine
 
 Les questions sont fournies par [Open Trivia Database (OpenTDB)](https://opentdb.com/), une base communautaire gratuite. Les données OpenTDB sont publiées sous licence [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/). Toute redistribution doit conserver l'attribution et respecter le partage à l'identique prévu par cette licence.
 
-Le dépôt versionne les 5 299 questions validées dans `data/bronze/questions_raw.csv` et les 5 299 questions nettoyées dans `data/silver/questions_clean.parquet` (compression ZSTD). Ce périmètre collecté ne représente pas la totalité du catalogue OpenTDB. Attribution : questions issues de l'Open Trivia Database (OpenTDB), https://opentdb.com/. Licence des données : CC BY-SA 4.0. Les fichiers locaux de reprise de collecte, qui peuvent contenir un jeton de session, restent exclus du dépôt.
+Le dépôt versionne les 5 299 questions validées dans `data/bronze/questions_raw.csv` et les 5 299 questions nettoyées dans `data/silver/questions_clean.parquet` (compression ZSTD). Le corpus conservé comprend 24 catégories, 4 510 QCM et 789 questions vrai/faux. Le jeton de collecte a été épuisé, mais les compteurs globaux OpenTDB annoncés avant et après n'ont pas été archivés : ce périmètre ne permet pas de revendiquer l'exhaustivité du catalogue. Attribution : Open Trivia Database (OpenTDB), https://opentdb.com/. Licence des données API : [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Les fichiers locaux de reprise, qui peuvent contenir un jeton de session, restent exclus du dépôt.
 
-Les réponses d'inférence Silver, les photographies Gold et `data/gold/benchmark.duckdb` restent des artefacts locaux ignorés par Git. Un clone contient le code et les questions, mais ne peut pas afficher ni reconstruire les résultats des modèles sans récupérer les Parquet Silver de réponses validés ou relancer les inférences. Une fois ces fichiers locaux présents, les reconstructions Gold et les analyses statistiques sont reproductibles sans accès API.
+Les réponses d'inférence Silver, les photographies Gold et `data/gold/benchmark.duckdb` restent des artefacts locaux ignorés par Git, sauf le Parquet Gemma 3 généré localement qui est distribué avec attribution. Les conditions de redistribution des cinq sorties produites via le serveur d'inférence fourni par le professeur ne sont pas documentées dans le dépôt; elles ne sont donc pas publiées. Un paquet local de reconstruction permet de transférer ces cinq Parquet et de vérifier leurs empreintes. Un clone seul ne peut pas afficher ni reconstruire les résultats complets. Une fois le paquet disponible, Gold, les statistiques et le dashboard sont reproductibles sans clé ni appel API.
 
 ## Fonctionnalités livrées
 
@@ -246,22 +246,70 @@ L'accueil regroupe les KPI, les comparaisons de modèles et de prompts, la heatm
 
 La comparaison des modèles inclut l'analyse de position : lettres A–D choisies, position de la bonne réponse, accuracy stricte par position, filtres QCM/vrai-faux et formats invalides. Les quatre stratégies expérimentales sont affichées dans leur propre périmètre. Les boxplots de latence conservent les valeurs extrêmes et proposent une échelle logarithmique. Les positions sont retrouvées depuis les prompts enregistrés et recoupées avec les métadonnées d'ordre des choix expérimentales.
 
-## Reconstruction finale de Gold et des analyses
+## Reproduction finale depuis un clone neuf
 
-Les commandes ci-dessous utilisent les Parquet déjà présents sous `data/silver/`. Elles ne lancent aucun benchmark ni appel API. Le script de photographie remplace les copies locales dans Gold, puis dbt reconstruit les modèles; le schéma `statistics` est séparé et ses runs historiques ne sont pas modifiés par dbt.
+Cette procédure reconstruit Gold et les trois runs statistiques attendus par le dashboard, sans lancer de benchmark ni appeler une API. Elle nécessite les sept Parquet Silver définitifs. Le fichier `data/local_distribution/silver-reconstruction-v1.zip` est préparé dans l'environnement de livraison, mais est volontairement ignoré par Git car il contient les cinq sorties du serveur du professeur dont la redistribution n'est pas autorisée de façon vérifiable. Il faut obtenir ces cinq fichiers par transfert local autorisé (par exemple auprès de l'équipe du projet); le dépôt GitHub fournit déjà les questions et la réponse Gemma 3 locale, mais pas les cinq réponses distantes.
+
+Le paquet contient les questions nettoyées et les six Parquet de réponses Gemma 3, Gemma 4 et des quatre stratégies. Il fait 2 170 866 octets. L'archive inclut `MANIFEST.json`, `SHA256SUMS` et `DATA_NOTICE.txt`. L'attribution OpenTDB est incluse. Les termes du service d'inférence du professeur doivent être vérifiés avant toute redistribution publique des réponses.
+
+### 1. Installer le projet et récupérer Silver
 
 ```bash
+git clone <URL_DU_DEPOT>
+cd trivial-pursuit-benchmark
+python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
+mkdir -p data/local_distribution
+```
+
+Transférer l'archive autorisée `silver-reconstruction-v1.zip` dans `data/local_distribution/`, puis valider son empreinte avant extraction :
+
+```bash
+sha256sum data/local_distribution/silver-reconstruction-v1.zip
+# Empreinte attendue : cdf7259aab64e0fca317dd8170e95dc6e857a9d94f35476d5394e27b678fa3e3
+python -m zipfile -e data/local_distribution/silver-reconstruction-v1.zip .
+sha256sum -c data/local_distribution/SHA256SUMS
+```
+
+L'extraction place les sept fichiers à leurs chemins `data/silver/...`. Les empreintes du manifeste contrôlent à la fois les tailles et les octets. Ne pas extraire de paquet non autorisé ni ajouter les réponses à Git.
+
+### 2. Photographier les sources et reconstruire Gold
+
+Depuis la racine du dépôt, après activation de `.venv` :
+
+```bash
 python dbt_project/scripts/snapshot_sources.py --experiment-id prompt-study-500-v1
 dbt build --project-dir dbt_project --profiles-dir dbt_project --vars '{"enable_experimental_models": true}'
-streamlit run dashboard/app.py
 ```
 
-Le build final a validé 17 modèles et 79 tests. Pour enregistrer de nouveaux calculs statistiques après une reconstruction, les identifiants doivent être inédits (les tables sont append-only et refusent les collisions) :
+Le build utilise le lignage `sources → staging → intermediate → marts`. Sur les sources définitives contrôlées le 26 novembre 2026, le résultat validé était de **17 modèles et 79 tests réussis**. dbt ne modifie pas Silver. Les tables `statistics` sont hors gestion dbt et ne sont pas supprimées par ce build.
+
+### 3. Calculer les analyses statistiques de référence
+
+Sur une base neuve, créer exactement les trois runs auxquels le dashboard se réfère :
 
 ```bash
-python src/statistical_analysis.py --analysis-id complete-final-YYYYMMDD --scope complete
-python src/statistical_analysis.py --analysis-id prompt-final-YYYYMMDD --scope experiment --experiment-id prompt-study-500-v1
+python src/statistical_analysis.py --analysis-id final-complete-v2-20261125 --scope complete
+python src/statistical_analysis.py --analysis-id prompt-study-500-final-20261125 --scope experiment --experiment-id prompt-study-500-v1
+python src/statistical_analysis.py --analysis-id prompt-study-json-diagnostic-v2-20261125 --scope experiment --experiment-id prompt-study-500-v1
 ```
 
-Ne pas réutiliser les identifiants historiques `final-complete-v2-20261125`, `prompt-study-500-final-20261125` ou `prompt-study-json-diagnostic-v2-20261125`. Les sources attendues sont le fichier questions Silver, les réponses locales et Gemma 4, ainsi que les quatre Parquet de stratégie sous `data/silver/experiments/prompt-study-500-v1/results/Gemma-4-12b/`. S'il manque des réponses, arrêter avant reconstruction : les récupérer localement ou obtenir l'autorisation de relancer les benchmarks. Le dashboard n'invente aucune donnée pour combler ces fichiers absents.
+Les analyses s'ajoutent dans `statistics` et ne modifient aucune réponse. Elles sont déterministes pour une photographie Gold identique. Elles refusent la réutilisation d'un identifiant déjà présent, afin de préserver l'historique.
+
+**Base déjà munie de runs :** avant de lancer ces commandes, vérifier leur présence dans `statistics.analysis_runs`. Si les trois identifiants attendus existent, ne rien recalculer : le dashboard sélectionne ces runs précis. Si un seul est absent, exécuter uniquement sa commande correspondante. Si un identifiant existe pour des données différentes, ne pas l'écraser; conserver les données historiques et demander une décision avant de changer le run de référence dans le dashboard. Les photographies et dbt peuvent être reconstruits indépendamment des runs statistiques, mais comparer la photographie avec `scope_metadata_json` avant de présenter ces analyses comme cohérentes.
+
+### 4. Lancer le dashboard sans API
+
+```bash
+streamlit run dashboard/single_page.py  # synthèse analytique monopage
+streamlit run dashboard/app.py          # application complète à six pages
+```
+
+Les commandes sont alternatives; chaque application lit `data/gold/benchmark.duckdb` en lecture seule. Aucun Ollama, jeton, modèle, benchmark ou appel réseau n'est nécessaire.
+
+## État de la livraison des données
+
+OpenTDB indique que ses données API sont publiées sous CC BY-SA 4.0; l'attribution OpenTDB est conservée ci-dessus et dans le paquet de reconstruction. Pour les modèles, les conditions publiées de Gemma 3 indiquent que Google ne revendique pas les sorties, tout en laissant à l'utilisateur la responsabilité de leur usage. Le Parquet Gemma 3 a été produit localement et est suivi avec l'attribution OpenTDB. Gemma 4 est distribué sous licence Apache 2.0. Ces licences ne règlent pas à elles seules les conditions du serveur d'inférence du professeur : faute de termes du service ou d'autorisation écrite identifiés, ses cinq Parquet de réponses restent locaux. La redistribution des cinq fichiers issus du serveur est le blocage de distribution identifié.
+
+Le collecteur a observé l'épuisement du jeton après avoir conservé 5 299 questions uniques sur 24 catégories (4 510 QCM et 789 vrai/faux). Les compteurs historiques OpenTDB affichés au début et à la fin n'ont pas été archivés. Le projet ne prétend donc pas que ces 5 299 questions représentent le catalogue complet.
