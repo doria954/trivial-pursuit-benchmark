@@ -4,11 +4,13 @@
 
 Application Streamlit multipage et identité visuelle validées fonctionnellement le **26 novembre 2026**. Les six pages, dont la comparaison par position et les boîtes de latence, ont passé les contrôles fonctionnels Streamlit. La Vue d'ensemble analytique est la page par défaut; les cinq autres vues restent accessibles dans la navigation. Elle lit Gold en lecture seule; aucune donnée ou table Gold n'est écrite par l'application. Une inspection visuelle dans un navigateur reste manuelle.
 
-Lancement depuis la racine du dépôt après activation de `.venv` : `streamlit run dashboard/app.py`.
+Lancement depuis la racine du dépôt après activation de `.venv` : `streamlit run dashboard/app.py` pour les six pages détaillées, ou `streamlit run dashboard/single_page.py` pour la synthèse monopage. Les deux entrées lisent le même Gold en lecture seule.
 
 Structure en place : `dashboard/app.py` (navigation explicite et résolution portable de la racine), `dashboard/pages/` (six vues), `dashboard/lib/data.py` (requêtes DuckDB en lecture seule et cache), `dashboard/lib/statistics.py` (runs de référence) et `dashboard/lib/common.py` (thème et composants partagés). `.streamlit/config.toml` et le CSS définissent un fond bleu nuit et des accents bleu, violet, turquoise et ambre. Les graphiques sont rendus avec Plotly. Les pages exportent leurs tableaux filtrés en CSV lorsque cela est utile. L'exploration est limitée à 1 000 lignes par requête; les autres pages utilisent les agrégats SQL des marts.
 
 L'accueil regroupe les KPI Gold, la comparaison aux baselines, un radar des dimensions de performance, la heatmap des catégories, la performance par difficulté, les répartitions correct/incorrect, les stratégies de prompt, les distributions de latence, les tests et tailles d'effet de référence, le diagnostic JSON et une synthèse calculée à partir des résultats Gold. Les filtres de cette page portent sur les modèles, catégories, difficultés et stratégies; les dénominateurs et périmètres restent affichés séparément.
+
+La même Vue d'ensemble peut être exécutée seule via `dashboard/single_page.py`; elle réutilise la page multipage existante et inclut les graphiques de position. Elle ne supprime ni ne remplace les six pages détaillées. Un clone sans fichiers de réponses Silver ni Gold construit affiche un message de base manquante; les données de modèle nécessitent le paquet local décrit dans le README.
 
 ## Objectif
 

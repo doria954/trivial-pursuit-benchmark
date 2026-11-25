@@ -15,6 +15,7 @@ from dashboard.lib.statistics import COMPLETE_RUN, JSON_RUN, PROMPT_RUN, metric_
 if not database_guard((
     "staging.stg_questions", "marts.mart_global_performance", "marts.mart_category_performance",
     "marts.mart_difficulty_performance", "marts.mart_response_time",
+    "marts.mart_answer_position_performance",
     "experimental_marts.mart_experiment_prompt_performance",
     "experimental_marts.mart_experiment_response_time", "statistics.descriptive_metrics",
     "statistics.inferential_tests",
@@ -266,6 +267,106 @@ with time_right:
     else:
         st.info("Aucune durée expérimentale pour les filtres choisis.")
 st.caption("Gemma 3 est local et Gemma 4 distant. Latences influencées par machine, runtime, réseau et concurrence; les deux panels ne sont pas directement comparables.")
+
+section_header("Biais de position", "Ordres reconstruits depuis les prompts · accuracy stricte et choix A–D valides")
+position_type = st.selectbox(
+    "Type de question pour les positions",
+    ["Tous", "multiple", "boolean"],
+    format_func=lambda value: {"Tous": "Tous les types", "multiple": "QCM", "boolean": "Vrai / faux"}[value],
+    key="home_position_type",
+)
+
+def position_summary(scope: str) -> pd.DataFrame:
+    if scope == "complete" and not selected_models:
+        return pd.DataFrame()
+    if scope == "experiment" and not selected_prompts:
+        return pd.DataFrame()
+    filters = ["analysis_scope = ?"]
+    values: list[object] = [scope]
+    if scope == "complete":
+        filters.append("prompt_id = 'letter_choice_v1'")
+        marks = ",".join("?" for _ in selected_models)
+        filters.append(f"model_name in ({marks})")
+        values.extend(selected_models)
+    else:
+        filters.append("experiment_id = 'prompt-study-500-v1'")
+        marks = ",".join("?" for _ in selected_prompts)
+        filters.append(f"prompt_id in ({marks})")
+        values.extend(selected_prompts)
+    for column, selected in (("category", selected_categories), ("difficulty", selected_difficulties)):
+        if not selected:
+            return pd.DataFrame()
+        marks = ",".join("?" for _ in selected)
+        filters.append(f"{column} in ({marks})")
+        values.extend(selected)
+    if position_type != "Tous":
+        filters.append("question_type = ?")
+        values.append(position_type)
+    return query(
+        f"""select case when analysis_scope='complete' then model_name else prompt_id end as series,
+                   correct_position,
+                   sum(response_records) as position_responses,
+                   sum(completed_responses) as completed_responses,
+                   sum(correct_answers) as correct_answers,
+                   sum(invalid_format_answers) as invalid_format_answers,
+                   sum(selected_a) as selected_a, sum(selected_b) as selected_b,
+                   sum(selected_c) as selected_c, sum(selected_d) as selected_d,
+                   sum(represented_weight) as represented_weight,
+                   sum(weighted_accuracy * represented_weight)
+                     / nullif(sum(represented_weight), 0) as weighted_accuracy,
+                   sum(weighted_random_baseline * represented_weight)
+                     / nullif(sum(represented_weight), 0) as weighted_baseline
+            from marts.mart_answer_position_performance
+            where {' and '.join(filters)}
+            group by series, correct_position order by series, correct_position""",
+        tuple(values),
+    )
+
+complete_position = position_summary("complete")
+prompt_position = position_summary("experiment")
+position_left, position_right = st.columns(2)
+for column, frame, scope, heading, color_map in (
+    (position_left, complete_position, "complete", "Benchmarks principaux", MODEL_COLORS),
+    (position_right, prompt_position, "experiment", "Stratégies expérimentales", PROMPT_COLORS),
+):
+    with column:
+        st.markdown(f"**{heading}**")
+        if frame.empty:
+            st.info("Aucune ligne ne correspond aux filtres choisis.")
+            continue
+        frame["accuracy_stricte"] = frame.correct_answers / frame.completed_responses
+        frame["écart_baseline_pp"] = (frame.weighted_accuracy - frame.weighted_baseline) * 100
+        chart = px.bar(
+            frame, x="correct_position", y="accuracy_stricte", color="series", barmode="group",
+            color_discrete_map=color_map,
+            custom_data=["correct_answers", "completed_responses", "invalid_format_answers", "weighted_baseline", "écart_baseline_pp"],
+            labels={"correct_position":"Position correcte", "accuracy_stricte":"Accuracy stricte", "series":"Modèle" if scope=="complete" else "Stratégie"},
+            title="Accuracy stricte selon la position de la bonne réponse",
+        )
+        chart.update_xaxes(dtick=1)
+        chart.update_yaxes(tickformat=".0%", range=[0,1])
+        chart.update_traces(hovertemplate="Position %{x}<br>Accuracy %{y:.1%}<br>Correctes %{customdata[0]}/%{customdata[1]}<br>Formats invalides %{customdata[2]}<br>Baseline pondérée %{customdata[3]:.1%}<br>Écart pondéré %{customdata[4]:+.2f} points<extra></extra>")
+        st.plotly_chart(layout_chart(chart, 330), width="stretch", key=f"home_position_accuracy_{scope}")
+        position_counts = frame[["series", "correct_position", "position_responses"]]
+        count_chart = px.bar(
+            position_counts, x="correct_position", y="position_responses", color="series", barmode="group",
+            color_discrete_map=color_map,
+            labels={"correct_position":"Position correcte", "position_responses":"Évaluations", "series":"Modèle" if scope=="complete" else "Stratégie"},
+            title="Distribution des positions correctes",
+        )
+        count_chart.update_xaxes(dtick=1)
+        st.plotly_chart(layout_chart(count_chart, 300), width="stretch", key=f"home_position_counts_{scope}")
+        letter_counts = frame.groupby("series", as_index=False)[["selected_a","selected_b","selected_c","selected_d"]].sum()
+        letter_counts = letter_counts.melt(id_vars="series", var_name="letter", value_name="sélections")
+        letter_counts["letter"] = letter_counts.letter.str[-1]
+        letter_chart = px.bar(
+            letter_counts, x="letter", y="sélections", color="series", barmode="group",
+            color_discrete_map=color_map,
+            labels={"letter":"Lettre valide sélectionnée", "sélections":"Sélections", "series":"Modèle" if scope=="complete" else "Stratégie"},
+            title="Fréquence des lettres sélectionnées",
+        )
+        st.plotly_chart(layout_chart(letter_chart, 300), width="stretch", key=f"home_position_letters_{scope}")
+        st.caption("Les sorties hors format restent des erreurs strictes et sont comptées séparément; elles ne deviennent pas des sélections A–D.")
 
 section_header("Synthèse statistique", "Runs de référence choisis par identifiant · aucune addition de l’historique")
 main_test = complete_tests.loc[complete_tests.test_name.eq("mcnemar_exact_unweighted_exploratory")]
