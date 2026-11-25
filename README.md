@@ -255,7 +255,7 @@ Le paquet contient les questions nettoyées et les six Parquet de réponses Gemm
 ### 1. Installer le projet et récupérer Silver
 
 ```bash
-git clone <URL_DU_DEPOT>
+git clone https://github.com/doria954/trivial-pursuit-benchmark.git
 cd trivial-pursuit-benchmark
 python3 -m venv .venv
 source .venv/bin/activate
