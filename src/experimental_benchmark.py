@@ -28,7 +28,7 @@ from prompts import (
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-QUESTIONS_FILE = PROJECT_ROOT / "data" / "silver" / "questions_clean.parquet"
+QUESTIONS_FILE = PROJECT_ROOT / "data" / "silver" / "answers.parquet"
 EXPERIMENTS_DIR = PROJECT_ROOT / "data" / "silver" / "experiments"
 MODEL_NAME = "Gemma-4-12b"
 MAX_EXPERIMENT_CONCURRENCY = 2
@@ -174,11 +174,15 @@ def load_experiment_inputs(experiment_id: str) -> tuple[pd.DataFrame, pd.DataFra
     if len(sample) != 500 or sample["question_id"].astype(str).duplicated().any():
         raise ValueError("L'échantillon doit contenir 500 question_id uniques.")
     current_hash = sha256_file(QUESTIONS_FILE)
-    if manifest.get("source_sha256") != current_hash:
-        raise ValueError(
-            "Le Parquet Silver a changé depuis la création de l'échantillon; "
-            "créez une nouvelle expérience avec un nouvel experiment_id."
-        )
+    manifest_source = manifest.get("source_file")
+    if manifest_source == "data/silver/answers.parquet":
+        if manifest.get("source_sha256") != current_hash:
+            raise ValueError(
+                "L'OBT Silver a changé depuis la création de l'échantillon; "
+                "créez une nouvelle expérience avec un nouvel experiment_id."
+            )
+    elif manifest_source != "data/silver/questions_clean.parquet":
+        raise ValueError("Le manifeste référence une source Silver inconnue.")
     sample_hash = hashlib.sha256(
         "\n".join(sample["question_id"].astype(str)).encode("utf-8")
     ).hexdigest()
@@ -186,12 +190,15 @@ def load_experiment_inputs(experiment_id: str) -> tuple[pd.DataFrame, pd.DataFra
         raise ValueError("Les identifiants d'échantillon ne correspondent pas au manifeste.")
     if set(sample["experiment_id"].astype(str)) != {experiment_id}:
         raise ValueError("Les lignes de l'échantillon portent un autre experiment_id.")
-    if set(sample["source_sha256"].astype(str)) != {current_hash}:
+    if set(sample["source_sha256"].astype(str)) != {str(manifest.get("source_sha256"))}:
         raise ValueError("L'empreinte des lignes de l'échantillon est incohérente.")
     if abs(float(sample["sampling_weight"].sum()) - int(manifest["population_size"])) > 1e-8:
         raise ValueError("La somme des poids ne correspond pas à la population.")
 
-    questions = pd.read_parquet(QUESTIONS_FILE)
+    obt = pd.read_parquet(QUESTIONS_FILE)
+    questions = obt[
+        ["question_id", "category", "difficulty", "type", "question", "correct_answer", "incorrect_answers"]
+    ].drop_duplicates(subset=["question_id"])
     question_ids = set(sample["question_id"].astype(str))
     questions["question_id"] = questions["question_id"].astype(str)
     selected = questions[questions["question_id"].isin(question_ids)].copy()
@@ -199,6 +206,17 @@ def load_experiment_inputs(experiment_id: str) -> tuple[pd.DataFrame, pd.DataFra
         raise ValueError("Certains identifiants de l'échantillon ne sont plus dans Silver.")
     if "type" not in selected.columns:
         raise ValueError("La colonne Silver `type` est absente.")
+    sample_by_id = sample.set_index(sample["question_id"].astype(str))
+    selected_by_id = selected.set_index(selected["question_id"].astype(str))
+    for sample_column, question_column in (
+        ("category", "category"),
+        ("difficulty", "difficulty"),
+        ("question_type", "type"),
+    ):
+        if not sample_by_id[sample_column].astype(str).equals(
+            selected_by_id.loc[sample_by_id.index, question_column].astype(str)
+        ):
+            raise ValueError(f"La strate {sample_column} de l'échantillon a changé.")
     return sample, selected, manifest
 
 

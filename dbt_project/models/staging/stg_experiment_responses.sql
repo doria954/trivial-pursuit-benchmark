@@ -14,7 +14,7 @@ select
     cast(choice_order_sha256 as varchar) as choice_order_sha256,
     cast(generation_parameters as varchar) as generation_parameters,
     cast(prompt_text as varchar) as prompt_text,
-    cast(raw_response as varchar) as raw_response,
+    cast(response_raw as varchar) as raw_response,
     cast(interpreted_answer as varchar) as interpreted_answer,
     try_cast(ai_correct as boolean) as ai_correct,
     try_cast(format_valid as boolean) as format_valid,
@@ -30,5 +30,12 @@ select
     cast(error as varchar) as technical_error,
     cast(thinking_status as varchar) as thinking_status,
     try_cast(eligible_for_confirmatory_analysis as boolean) as eligible_for_confirmatory_analysis,
-    try_cast(evaluated_at as timestamptz) as evaluated_at
-from {{ source('silver_snapshot', 'experimental_responses') }}
+    try_cast(evaluated_at as timestamptz) as evaluated_at,
+    cast(category as varchar) as category,
+    cast(difficulty as varchar) as difficulty,
+    cast(type as varchar) as question_type,
+    cast(question as varchar) as question,
+    cast(correct_answer as varchar) as correct_answer,
+    cast(incorrect_answers as varchar[]) as incorrect_answers
+from {{ source('silver_obt', 'answers') }}
+where evaluation_scope = 'experimentation'

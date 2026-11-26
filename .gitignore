@@ -27,13 +27,14 @@ service-account*.json
 *_secret*
 *_secrets*
 
-# Données locales générées : ne publier que les jeux Bronze et Silver validés
+# Données locales non redistribuables ou générées; seuls les énoncés Bronze sont suivis
 /data/**
-!/data/**/
-!/data/**/.gitkeep
 !/data/bronze/questions_raw.csv
-!/data/silver/questions_clean.parquet
-!/data/silver/ai_responses.parquet
+/data/archive/
+/data/local_distribution/
+/data/bronze/answers.csv
+/data/silver/
+/data/gold/
 /data/bronze/collection_state.json
 /data/bronze/collection_pending.json
 
@@ -68,10 +69,11 @@ ollama/
 target/
 logs/
 dbt_packages/
-dbt_project/.user.yml
+**/.user.yml
 
 # Éditeurs et systèmes
-.vscode/
+.vscode/*
+!.vscode/settings.json
 .idea/
 .DS_Store
 Thumbs.db

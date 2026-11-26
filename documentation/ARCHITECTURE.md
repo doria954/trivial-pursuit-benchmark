@@ -9,31 +9,20 @@ Le projet collecte des questions, les nettoie, puis mesure les réponses de mod�
 ```mermaid
 flowchart LR
     OTDB[Open Trivia Database] --> COL[Collecte Python]
-    COL --> BR[Bronze : CSV]
-    BR --> CLEAN[Nettoyage Python]
-    CLEAN --> SI[Silver : Parquet ZSTD]
-    SI --> BENCH[Benchmark Python]
-    BENCH --> LOCAL[Ollama : gemma3:1b]
-    BENCH --> REMOTE[Proxy OpenAI-compatible : LM Studio / Gemma-4-12b]
-    LOCAL --> LRES[ai_responses.parquet]
-    REMOTE --> RRES[remote_responses / un fichier par modèle et prompt]
-    SI --> SNAP[Photographies cohérentes]
-    LRES --> SNAP
-    RRES --> SNAP
-    SNAP --> SRC[Sources dbt]
+    COL --> QBR[Bronze : questions_raw.csv]
+    HIST[Réponses historiques conservées] --> ABR[Bronze : answers.csv]
+    QBR --> OBT[Construction Python de l'OBT]
+    ABR --> OBT
+    OBT --> SI[Silver : answers.parquet ZSTD]
+    SI --> SRC[Source dbt unique]
     SRC --> STG[Staging]
     STG --> INT[Intermediate]
     INT --> MARTS[Marts]
     MARTS --> GOLD[data/gold/benchmark.duckdb]
     GOLD --> STATS[statistics / analyses append-only]
     SI --> DESIGN[Échantillon stratifié 500]
-    DESIGN --> EXPRUN[Runner expérimental distant]
-    EXPRUN --> EXPRES[Silver experiments / un fichier par prompt]
-    EXPRES --> EXPSNAP[Photographie expérimentale]
-    EXPSNAP --> EXPSTG[Staging expérimental désactivé par défaut]
-    EXPSTG --> EXPINT[Intermediate expérimental]
-    EXPINT --> EXPMART[Marts expérimentaux]
-    EXPMART --> GOLD
+    DESIGN --> EXP[Expériences déjà intégrées dans l'OBT]
+    EXP --> SRC
     GOLD --> DASH[Dashboard Streamlit / lecture seule]
 ```
 
@@ -46,48 +35,50 @@ L'application Streamlit multipage est présente dans `dashboard/`. Elle lit Gold
 - Source : Open Trivia Database (OpenTDB), API HTTP.
 - Fichier : `data/bronze/questions_raw.csv`.
 - Les champs reçus sont conservés en CSV; le collecteur enregistre progressivement les lots et son état de reprise.
+- Fichier reconstruit : `data/bronze/answers.csv`, créé par `src/build_bronze_answers.py` depuis les six Parquet de réponse historiques explicitement sélectionnés. Il contient 5 299 évaluations Gemma 3, 5 299 évaluations Gemma 4 du benchmark principal et 2 000 évaluations de `prompt-study-500-v1`.
+- `answers.csv` reconstruit les champs déjà conservés dans les Parquet. Ce n'est pas une capture intégrale des requêtes et réponses HTTP originales : les enveloppes HTTP, en-têtes, identifiants de requête et champs qui n'ont pas été enregistrés à l'époque ne peuvent pas être reconstruits.
+- Le script distingue `benchmark_principal` et `experimentation`, indique le fichier source de chaque ligne et écrit le CSV de façon atomique. Les colonnes historiques absentes ou sans valeur restent vides; aucune valeur n'est reconstituée par supposition. Les sauvegardes `*.before-*` et les copies de Gold sont exclues.
 - Cette couche n'est pas modifiée par dbt.
 
 ### Silver
 
-- Questions nettoyées : `data/silver/questions_clean.parquet`, compressées en ZSTD, 5 299 questions.
+- OBT analytique unique : `data/silver/answers.parquet`, Parquet compressé en ZSTD, 12 598 lignes d'évaluation et 5 299 identifiants de question distincts.
 - Couverture du corpus conservé : 24 catégories, 4 510 QCM et 789 questions vrai/faux. Il s'agit des questions collectées pour le projet; les preuves conservées ne permettent pas d'affirmer que le catalogue OpenTDB entier a été couvert.
-- Réponses locales : `data/silver/ai_responses.parquet`.
-- Réponses distantes : `data/silver/remote_responses/`, un fichier distinct par modèle et prompt. Les fichiers `.before-*` sont des sauvegardes historiques et ne sont pas analysés.
-- Le benchmark écrit ses réponses progressivement et remplace le Parquet de manière atomique. dbt ne lit donc pas directement ces fichiers susceptibles d'être réécrits.
+- Chaque ligne OBT associe les six champs question nettoyés aux 35 champs de réponse Bronze. Les colonnes d'évaluation incluent le périmètre, la provenance, le prompt, la réponse brute, les validations, les latences, les tokens et les paramètres connus. Les champs non présents historiquement restent nulls.
+- Les Parquet séparés des anciennes questions et réponses sont conservés hors du dépôt sous `/home/doria/backups/trivial-pursuit-benchmark/data/archive/pre-obt-20261126/`; ils ne sont plus des sources analytiques actives. L'échantillon et les manifestes expérimentaux restent des artefacts de conception, mais dbt et le dashboard lisent seulement l'OBT puis Gold.
 
-Le fichier de réponses Gemma 3 est produit localement avec Ollama. Les conditions Gemma 3 indiquent que Google ne revendique pas les sorties, sous responsabilité de l'utilisateur; ce fichier est suivi par Git avec l'attribution CC BY-SA 4.0 pour les questions OpenTDB conservées dans les prompts. Les cinq autres Parquet de réponses proviennent du serveur d'inférence fourni par le professeur. Ses conditions ne sont pas documentées dans le dépôt et aucune autorisation écrite de redistribution n'a été retrouvée : ces cinq fichiers restent ignorés par Git. Le paquet `data/local_distribution/silver-reconstruction-v1.zip` contient localement les sept Parquet nécessaires à Gold et aux analyses; il est ignoré par Git et doit être transféré séparément. Un manifeste SHA-256 permet de contrôler son contenu. Un clone Git seul ne suffit donc pas à reconstruire les résultats finaux.
+Les sorties de Gemma 3 ont été produites localement avec Ollama; les autres viennent du serveur d'inférence fourni par le professeur. Les conditions de redistribution du serveur ne sont pas établies. L'OBT et l'archive de transfert restent ignorées par Git. Le paquet `obt-reconstruction-v1.zip`, conservé hors du dépôt sous `/home/doria/backups/trivial-pursuit-benchmark/data/local_distribution/`, contient les deux CSV Bronze avec manifeste et sommes SHA-256; il permet de reconstruire les résultats sans inférence et ne doit pas être publié sans vérification des droits.
 
-### Photographies de sources
+### Construction de l'OBT
 
-`dbt_project/scripts/snapshot_sources.py` copie les Parquet Silver dans `data/gold/source_snapshots/`, calcule leurs empreintes SHA-256 et publie chaque fichier par remplacement atomique. Les sources dbt lisent exclusivement ces copies. Le script recherche les fichiers distants courants et exclut explicitement les sauvegardes `.before-*`.
+`src/build_silver_obt.py` nettoie `data/bronze/questions_raw.csv` avec les mêmes fonctions de normalisation et de génération de `question_id` que `src/clean_questions.py`, puis joint ces questions aux lignes de `data/bronze/answers.csv`. La jointure vérifie la clé `question_id` et sa cardinalité plusieurs évaluations vers une question. Le fichier est publié par remplacement atomique après contrôles des effectifs et du format.
 
-Cette photographie donne à `dbt build` un ensemble stable sans lire un Parquet pendant son remplacement. Les benchmarks Gemma 3 et Gemma 4 sont terminés; la photographie actuelle inclut leurs 5 299 réponses chacune et les résultats des quatre stratégies expérimentales. Lors d'une prochaine reconstruction, refaire la photographie avant `dbt build`.
+Les avantages sont une source analytique unique, un lignage plus court et aucune jointure répétée des réponses avec les questions dans dbt. Les catégories, réponses attendues, strates, poids, ordre de choix et mesures statistiques restent accessibles ligne par ligne. La limite principale est la répétition des données question pour chaque modèle et prompt; le grain reste une évaluation, pas une question. Il faut donc dédupliquer par `question_id` pour compter le corpus. Les champs absents des historiques ne peuvent pas être recréés.
 
 ### Expériences de prompt
 
-`src/experiment_design.py` choisit 500 identifiants dans `questions_clean.parquet` selon les strates catégorie × difficulté × type. Il écrit un Parquet limité aux identifiants et métadonnées d'échantillonnage, ainsi qu'un manifeste avec la graine, les effectifs, les poids et l'empreinte SHA-256 du Silver source. Les questions et leurs réponses attendues ne sont pas copiées dans ce fichier de sélection.
+`src/experiment_design.py` choisit 500 identifiants dans les questions distinctes de l'OBT selon les strates catégorie × difficulté × type. Il écrit un Parquet limité aux identifiants et métadonnées d'échantillonnage, ainsi qu'un manifeste avec la graine, les effectifs, les poids et l'empreinte SHA-256 de l'OBT.
 
 `src/experimental_benchmark.py` est un runner distant séparé, limité à `Gemma-4-12b` et à une ou deux requêtes simultanées. Un verrou par expérience empêche de lancer deux stratégies en même temps et de dépasser le plafond global. Il reprend le mélange historique de `letter_choice_v1` pour toutes les stratégies. Les résultats sont écrits dans `data/silver/experiments/<experiment_id>/results/Gemma-4-12b/`, distincts des réponses historiques. Chaque réponse est sauvegardée atomiquement; les erreurs sont reprises à la relance.
 
 Le runner conserve les paramètres demandés, le texte du prompt, l'ordre de choix, la réponse brute et interprétée, les validations distinctes du format et de la lettre, l'exactitude, les tokens disponibles, l'état des métadonnées de thinking et l'horodatage. Une réponse sans métadonnée de raisonnement, ou avec un nombre non nul, n'est pas admissible à l'analyse confirmatoire.
 
-Les modèles expérimentaux dbt sont dans `models/experimental/` et restent désactivés par défaut. Ils lisent une photographie des résultats expérimentaux et sont activés explicitement avec `enable_experimental_models`. Les 11 modèles du benchmark complet continuent à lire leurs propres sources et ne comptent pas les 500 questions une seconde fois.
+Les modèles dbt sont rangés uniquement dans `models/staging/`, `models/intermediate/` et `models/marts/`. Les modèles expérimentaux sont placés dans le dossier correspondant à leur étape, portent des noms explicites et le tag `experimentation`; ils restent désactivés par défaut et sont activés avec `enable_experimental_models`. Ils lisent uniquement les lignes `experimentation` de l'OBT. Les modèles du benchmark principal portent le tag `benchmark_principal`; les analyses de position partagées portent les deux tags et exposent une colonne de périmètre. Les schémas Gold `experimental_staging`, `experimental_intermediate` et `experimental_marts` sont conservés pour ne pas modifier les consommateurs historiques. Les lignes expérimentales ne sont pas comptées dans les benchmarks principaux.
 
 ## Gold : DuckDB et dbt
 
 - Base persistante : `data/gold/benchmark.duckdb`.
 - Projet reproductible : `dbt_project/`.
 - Profil DuckDB : chemin relatif au projet, un seul thread et limite mémoire de 1 Gio.
-- Les sources externes Parquet sont déclarées dans `models/sources.yml`, puis exposées par les modèles de staging.
+- La source Parquet unique est déclarée dans `models/sources.yml`, puis exposée par les modèles de staging.
 - Les modèles sont des tables DuckDB, pour figer la photographie analysée et limiter les lectures répétées des fichiers.
 - Les schémas produits sont `staging`, `intermediate` et `marts`.
 
 Lignage principal :
 
 ```text
-sources Parquet → stg_questions / stg_ai_responses
-                → int_benchmark_results
+answers.parquet → stg_questions / stg_ai_responses / stg_experiment_responses
+                → int_benchmark_results / int_experiment_results
                   int_answer_position
                 → mart_global_performance
                   mart_category_performance
@@ -100,7 +91,7 @@ sources Parquet → stg_questions / stg_ai_responses
                   mart_answer_position_performance
 ```
 
-`int_benchmark_results` joint les questions et les réponses avec `question_id`. Sa granularité est une question, un modèle et un prompt. Une question sans réponse n'est pas transformée en mauvaise réponse : elle n'a pas de ligne dans l'intermediate, tandis que les marts calculent la couverture sur le total de questions Silver. Les réponses sont classées comme correctes, incorrectes, hors format ou en erreur technique.
+Les staging filtrent les lignes OBT par périmètre et exposent les dimensions déjà dénormalisées. `int_benchmark_results` conserve une ligne par question, modèle et prompt; `int_experiment_results` conserve aussi la version du prompt. Aucune jointure réponse-question n'est nécessaire. Les tests relationnels vérifient encore que chaque évaluation pointe vers une question connue. Les réponses sont classées comme correctes, incorrectes, hors format ou en erreur technique.
 
 `mart_model_performance` fournit aussi une mesure de comparaison sur les questions communes terminées par les modèles du prompt. Les écarts de latence doivent être interprétés avec le runtime, la machine, le réseau et le niveau de concurrence : ils ne sont pas attribuables au seul modèle.
 
@@ -110,9 +101,39 @@ Les marts par catégorie, difficulté et type exposent `random_baseline_accuracy
 
 Les marts expérimentaux séparent l'accuracy brute observée de l'accuracy pondérée, et calculent P50, P95 et P99 des latences. `src/statistical_analysis.py` lit les modèles Gold sans les modifier et écrit les résultats dans le schéma `statistics` de la même base DuckDB. Pour `structured_json_v1`, il ajoute un diagnostic secondaire des réponses brutes récupérables et des comparaisons appariées distinctes; les colonnes de score historiques ne sont jamais modifiées. Les runs portent un identifiant unique et sont conservés en ajout; les résultats antérieurs ne sont pas écrasés. Les méthodes et réserves sont décrites dans `documentation/DECISIONS.md`.
 
-La validation finale du **26 novembre 2026** couvre sept fichiers de photographie inchangés (10 598 réponses principales et 2 000 réponses expérimentales). `dbt build` a réussi avec **17 modèles et 79 tests** : les 11 modèles et 45 tests historiques sont préservés, les quatre modèles expérimentaux et 23 tests sont maintenus, et deux modèles/11 tests ajoutent l'analyse de position. Les tables `statistics` ne sont pas gérées par dbt; avant et après le build, leurs 7 runs, 613 mesures, 45 tests statistiques et le run `prompt-study-json-diagnostic-v2-20261125` sont restés présents. Voir [`GOLD_INVENTORY.md`](GOLD_INVENTORY.md) pour les volumes et colonnes exposés au dashboard.
+La validation de la refonte du **26 novembre 2026** porte sur l'OBT unique (12 598 évaluations). `dbt build` avec les modèles expérimentaux activés a réussi avec **17 modèles et 79 tests**. Les 7 runs, 613 mesures, 45 tests statistiques et le run `prompt-study-json-diagnostic-v2-20261125` sont conservés dans `statistics`; les modèles dbt ne réécrivent pas ces tables.
 
-Le tableau de bord local a besoin de `data/gold/benchmark.duckdb`, des fichiers de résultats Silver et des sept Parquet photographiés. Ces résultats de modèles et la base DuckDB sont des artefacts locaux ignorés par Git; un clone seul contient le code et les fichiers OpenTDB validés, pas les réponses d'inférence qui ont produit les métriques finales. La reconstruction exacte requiert donc de récupérer localement les Parquet de réponses déjà validés; elle ne nécessite aucun appel API une fois ces fichiers disponibles. Le README décrit l'extraction et la vérification du paquet, les commandes de photographie/dbt, les runs statistiques de référence et le lancement des deux modes du dashboard.
+### Inventaire Gold vérifié
+
+Les nombres ci-dessous sont ceux de la base validée le 26 novembre 2026. Les deux modèles principaux ont chacun 5 299 réponses; Gemma 3 compte **2 207 bonnes réponses sur 5 299** et Gemma 4 **3 771 sur 5 299**. Les quatre stratégies expérimentales ont 500 réponses chacune. Les lignes d'expériences ne sont pas ajoutées au score du benchmark principal.
+
+| Schéma et table | Lignes | Champs et usage principaux |
+| --- | ---: | --- |
+| `staging.stg_questions` | 5 299 | Identifiant, catégorie, difficulté, type, question et réponses possibles |
+| `staging.stg_ai_responses` | 10 598 | Réponses principales, fournisseur/runtime, exactitude, format, latence, tokens et erreur |
+| `intermediate.int_benchmark_results` | 10 598 | Réponses principales avec statut d'évaluation et indicateurs booléens |
+| `intermediate.int_answer_position` | 12 598 | Position correcte, lettre strictement valide, nombre de choix et périmètre |
+| `experimental_staging.stg_experiment_responses` | 2 000 | Strates, poids, ordre des choix, prompts, réponses et métadonnées expérimentales |
+| `experimental_intermediate.int_experiment_results` | 2 000 | Résultats expérimentaux et statut d'évaluation |
+| `marts.mart_global_performance`, `mart_model_performance`, `mart_prompt_performance` | 2 chacune | Scores, conformité du format, couverture, erreurs et comparaison sur questions communes |
+| `marts.mart_category_performance` | 48 | Indicateurs par modèle, prompt et catégorie; baseline `1/k` |
+| `marts.mart_difficulty_performance` | 6 | Indicateurs par modèle, prompt et difficulté; baseline `1/k` |
+| `marts.mart_question_type` | 4 | Indicateurs QCM/vrai-faux et baseline `1/k` |
+| `marts.mart_response_time` | 2 | Nombre de durées, moyenne, médiane et P95 |
+| `marts.mart_answer_quality` | 5 | Effectifs et parts par statut de réponse |
+| `marts.mart_answer_position_performance` | 1 964 | Scores par position, périmètre, modèle/stratégie, catégorie, difficulté et type; fréquences A–D et baselines brutes/pondérées |
+| `experimental_marts.mart_experiment_prompt_performance` | 4 | Scores bruts et pondérés, couverture admissible et baseline |
+| `experimental_marts.mart_experiment_response_time` | 4 | Effectifs et latences moyenne, P50, P95 et P99 |
+| `statistics.analysis_runs` | 7 | Identifiants, périmètres, dates et statut provisoire des runs |
+| `statistics.descriptive_metrics` | 613 | Mesures, numérateurs/dénominateurs, méthodes et intervalles |
+| `statistics.inferential_tests` | 45 | Tests appariés, p-values brutes/corrigées et tailles d'effet |
+| `statistics.exclusion_counts` | 33 | Exclusions avec raison et dénominateur |
+
+Les tables `statistics` sont alimentées en ajout par `src/statistical_analysis.py`, hors dbt. Les résultats statistiques validés sont conservés dans DuckDB lors des reconstructions dbt. Les règles d'interprétation, notamment pour les données expérimentales pondérées, sont décrites dans `DECISIONS.md` et la spécification du dashboard.
+
+Le rattachement principal des vues aux tables est le suivant : la Vue d'ensemble utilise les agrégats de performance et de type; la comparaison des modèles utilise `mart_model_performance` et `mart_answer_position_performance`; la comparaison des prompts utilise les marts principaux et expérimentaux dédiés; l'analyse statistique lit les quatre tables `statistics`; la performance technique lit les marts de latence et les intermédiaires; l'exploration lit les résultats détaillés intermédiaires. Le détail des filtres et graphiques attendus reste dans `SPECIFICATIONS/DASHBOARD.md`.
+
+Le tableau de bord local lit uniquement `data/gold/benchmark.duckdb`. La reconstruction requiert les deux CSV Bronze, le code du dépôt et l'archive de transfert stockée hors du dépôt sous `/home/doria/backups/trivial-pursuit-benchmark/data/local_distribution/`; elle ne lance aucun benchmark ni appel API. Le README décrit la vérification de l'archive, la construction OBT, dbt, les analyses statistiques de référence et le lancement des modes du dashboard.
 
 ## Inférence et reproductibilité
 
@@ -128,8 +149,8 @@ Le tableau de bord local a besoin de `data/gold/benchmark.duckdb`, des fichiers 
 | Domaine | Technologie ou format | État |
 | --- | --- | --- |
 | Collecte et traitement | Python, requests, pandas | En place |
-| Bronze | CSV | En place |
-| Silver | Parquet ZSTD | En place |
+| Bronze | CSV questions et évaluations | En place; `answers.csv` est une reconstruction historique |
+| Silver | OBT Parquet ZSTD | En place; 12 598 évaluations |
 | Inférence locale | Ollama, gemma3:1b | Benchmark terminé sur 5 299 questions |
 | Inférence distante | Proxy OpenAI-compatible, LM Studio, Gemma-4-12b | Benchmark terminé |
 | Entrepôt | DuckDB | En place dans `data/gold/benchmark.duckdb` |

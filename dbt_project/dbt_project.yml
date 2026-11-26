@@ -18,20 +18,49 @@ models:
     staging:
       +schema: staging
       +materialized: table
+      stg_ai_responses:
+        +tags: [benchmark_principal]
+      stg_experiment_responses:
+        +schema: experimental_staging
+        +enabled: "{{ var('enable_experimental_models', false) | as_bool }}"
+        +tags: [experimentation]
     intermediate:
       +schema: intermediate
       +materialized: table
+      int_benchmark_results:
+        +tags: [benchmark_principal]
+      int_answer_position:
+        +tags: [benchmark_principal, experimentation]
+      int_experiment_results:
+        +schema: experimental_intermediate
+        +enabled: "{{ var('enable_experimental_models', false) | as_bool }}"
+        +tags: [experimentation]
     marts:
       +schema: marts
       +materialized: table
-    experimental:
-      +enabled: "{{ var('enable_experimental_models', false) | as_bool }}"
-      staging:
-        +schema: experimental_staging
-        +materialized: table
-      intermediate:
-        +schema: experimental_intermediate
-        +materialized: table
-      marts:
+      mart_global_performance:
+        +tags: [benchmark_principal]
+      mart_category_performance:
+        +tags: [benchmark_principal]
+      mart_difficulty_performance:
+        +tags: [benchmark_principal]
+      mart_question_type:
+        +tags: [benchmark_principal]
+      mart_model_performance:
+        +tags: [benchmark_principal]
+      mart_prompt_performance:
+        +tags: [benchmark_principal]
+      mart_response_time:
+        +tags: [benchmark_principal]
+      mart_answer_quality:
+        +tags: [benchmark_principal]
+      mart_answer_position_performance:
+        +tags: [benchmark_principal, experimentation]
+      mart_experiment_prompt_performance:
         +schema: experimental_marts
-        +materialized: table
+        +enabled: "{{ var('enable_experimental_models', false) | as_bool }}"
+        +tags: [experimentation]
+      mart_experiment_response_time:
+        +schema: experimental_marts
+        +enabled: "{{ var('enable_experimental_models', false) | as_bool }}"
+        +tags: [experimentation]

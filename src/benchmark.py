@@ -25,7 +25,7 @@ from prompts import HISTORICAL_PROMPT_IDS, build_prompt
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-SOURCE_FILE = BASE_DIR / "data" / "silver" / "questions_clean.parquet"
+SOURCE_FILE = BASE_DIR / "data" / "silver" / "answers.parquet"
 RESULTS_FILE = BASE_DIR / "data" / "silver" / "ai_responses.parquet"
 REMOTE_RESULTS_DIR = BASE_DIR / "data" / "silver" / "remote_responses"
 ENV_FILE = BASE_DIR / ".env"
@@ -412,6 +412,7 @@ def main() -> int:
         raise FileNotFoundError(f"Fichier Silver introuvable : {SOURCE_FILE}")
 
     source = pd.read_parquet(SOURCE_FILE)
+    source = source.drop_duplicates(subset=["question_id"], keep="first")
     missing = sorted(SOURCE_COLUMNS - set(source.columns))
     if missing:
         raise ValueError(f"Colonnes manquantes dans le fichier Silver : {', '.join(missing)}")

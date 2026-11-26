@@ -20,6 +20,10 @@
 
 ## Documentation du projet
 
+- Conserver comme documents de référence à la racine `AGENTS.md` et `README.md`; conserver dans `documentation/` `ARCHITECTURE.md`, `CURRENT.md`, `DECISIONS.md` et `SPECIFICATIONS/DASHBOARD.md`. Ne pas créer de `SPEC.md` ni de document d'inventaire séparé.
+- Respecter les responsabilités documentaires : `AGENTS.md` décrit le projet et ses règles; `ARCHITECTURE.md` l'architecture et les décisions techniques; `CURRENT.md` l'avancement et les travaux en cours; `DECISIONS.md` les décisions métier et fonctionnelles; `SPECIFICATIONS/DASHBOARD.md` le dashboard; `README.md` le guide utilisateur.
+- Intégrer dans `ARCHITECTURE.md` les informations d'inventaire des tables Gold nécessaires à la compréhension du pipeline et du dashboard; éviter les répétitions entre documents.
+
 - Avant toute modification du pipeline, lire `documentation/ARCHITECTURE.md`, `documentation/CURRENT.md` et `documentation/DECISIONS.md`, ainsi que la spécification correspondant au composant concerné.
 - Maintenir cette documentation en français, avec des mots simples et des faits vérifiables. Distinguer clairement l'existant, les travaux en cours et la cible envisagée.
 - Après toute évolution importante du pipeline, des données, des modèles, des décisions ou du dashboard, mettre à jour les documents concernés dans le même changement.
@@ -37,17 +41,10 @@
 - Avant de concevoir ou modifier le tableau de bord, lire `documentation/SPECIFICATIONS/DASHBOARD.md`; la mettre à jour si les exigences ou les définitions d'indicateurs changent.
 - Lorsqu'une documentation semble contredire le code ou les données, vérifier l'état réel du dépôt, corriger le document concerné et signaler clairement toute donnée provisoire ou non vérifiée.
 
-## État connu de l’environnement et des données
+## Organisation générale
 
-- Bronze : 5 299 questions uniques collectées et validées.
-- Silver : 5 299 questions nettoyées, stockées au format Parquet avec compression ZSTD.
-- Le corpus OpenTDB conservé comprend 24 catégories, 4 510 QCM et 789 questions vrai/faux. Le jeton de collecte a été épuisé; les compteurs OpenTDB annoncés avant/après la collecte n'ont pas été archivés, donc ne pas revendiquer l'exhaustivité du catalogue.
-- La réponse Silver Gemma 3 (`data/silver/ai_responses.parquet`) est produite localement avec Ollama; les conditions Gemma 3 indiquent que Google ne revendique pas les sorties, sous responsabilité de l'utilisateur. Elle est distribuée avec l'attribution CC BY-SA 4.0 requise pour les questions OpenTDB enregistrées dans les prompts.
-- Les cinq Parquet de réponses obtenues via le serveur d'inférence du professeur restent locaux et ignorés par Git : leurs conditions de redistribution ne sont pas établies. Le paquet local `data/local_distribution/silver-reconstruction-v1.zip` les contient pour transfert séparé et reste lui-même ignoré.
-- Les seuls fichiers de données autorisés au suivi sont `data/bronze/questions_raw.csv`, `data/silver/questions_clean.parquet` et `data/silver/ai_responses.parquet`. Ne pas ajouter d'exception Git pour les autres réponses, photographies, checkpoints, fichiers de reprise ou bases DuckDB sans vérification des licences et autorisations.
-- Ollama 0.40.18 est installé et fonctionnel.
-- `gemma3:1b` a été téléchargé et testé avec succès.
-- Les modèles Ollama sont stockés dans `/mnt/d/ollama/models`.
-- L’installation d’Ollama a été réparée manuellement après l’installation de `zstd`.
-
-> **À ne pas refaire sans demande explicite :** ces étapes d’installation et de réparation sont terminées. Ne pas les recommencer.
+- Bronze conserve les CSV bruts, Silver les données préparées en Parquet et Gold les analyses DuckDB.
+- dbt transforme Gold avec le lignage `staging → intermediate → marts`; Streamlit lit Gold en lecture seule.
+- Ollama sert aux inférences locales. Ne pas réinstaller ou réparer l'environnement Ollama, ni télécharger de modèle, sans demande explicite.
+- L'état réel, les métriques, les volumes, les travaux en cours et les chemins locaux de transfert sont documentés dans `documentation/CURRENT.md` et `documentation/ARCHITECTURE.md`, pas maintenus comme inventaire courant dans ce fichier.
+- Seul `data/bronze/questions_raw.csv` est autorisé au suivi parmi les fichiers de données. Ne pas ajouter d'exception Git pour les réponses, l'OBT, les archives, les checkpoints, les fichiers de reprise ou les bases DuckDB sans vérification des licences et autorisations.

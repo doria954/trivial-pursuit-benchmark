@@ -6,13 +6,13 @@ with dataset_size as (
 ),
 classified as (
     select
-        q.question_id,
-        q.category,
-        q.difficulty,
-        q.question_type,
-        q.question,
-        q.correct_answer,
-        q.incorrect_answers,
+        r.question_id,
+        r.category,
+        r.difficulty,
+        r.question_type,
+        r.question,
+        r.correct_answer,
+        r.incorrect_answers,
         r.model_name,
         r.provider,
         r.runtime,
@@ -37,7 +37,6 @@ classified as (
             else 'incorrect_answer'
         end as evaluation_status
     from {{ ref('stg_ai_responses') }} as r
-    inner join {{ ref('stg_questions') }} as q using (question_id)
 )
 select
     classified.*,

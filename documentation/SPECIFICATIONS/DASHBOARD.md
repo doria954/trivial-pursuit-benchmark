@@ -2,7 +2,7 @@
 
 ## Statut
 
-Application Streamlit multipage et identité visuelle validées fonctionnellement le **26 novembre 2026**. Les six pages, dont la comparaison par position et les boîtes de latence, ont passé les contrôles fonctionnels Streamlit. La Vue d'ensemble analytique est la page par défaut; les cinq autres vues restent accessibles dans la navigation. Elle lit Gold en lecture seule; aucune donnée ou table Gold n'est écrite par l'application. Une inspection visuelle dans un navigateur reste manuelle.
+Application Streamlit multipage et identité visuelle validées fonctionnellement le **26 novembre 2026**. Les six pages, la vue monopage, la comparaison par position et les boîtes de latence ont passé AppTest après reconstruction de Gold depuis l'OBT. La Vue d'ensemble analytique est la page par défaut; les cinq autres vues restent accessibles dans la navigation. Elle lit Gold en lecture seule; aucune donnée ou table Gold n'est écrite par l'application. Une inspection visuelle dans un navigateur reste manuelle.
 
 Lancement depuis la racine du dépôt après activation de `.venv` : `streamlit run dashboard/app.py` pour les six pages détaillées, ou `streamlit run dashboard/single_page.py` pour la synthèse monopage. Les deux entrées lisent le même Gold en lecture seule.
 
@@ -10,7 +10,7 @@ Structure en place : `dashboard/app.py` (navigation explicite et résolution por
 
 L'accueil regroupe les KPI Gold, la comparaison aux baselines, un radar des dimensions de performance, la heatmap des catégories, la performance par difficulté, les répartitions correct/incorrect, les stratégies de prompt, les distributions de latence, les tests et tailles d'effet de référence, le diagnostic JSON et une synthèse calculée à partir des résultats Gold. Les filtres de cette page portent sur les modèles, catégories, difficultés et stratégies; les dénominateurs et périmètres restent affichés séparément.
 
-La même Vue d'ensemble peut être exécutée seule via `dashboard/single_page.py`; elle réutilise la page multipage existante et inclut les graphiques de position. Elle ne supprime ni ne remplace les six pages détaillées. Un clone sans fichiers de réponses Silver ni Gold construit affiche un message de base manquante; les données de modèle nécessitent le paquet local décrit dans le README.
+La même Vue d'ensemble peut être exécutée seule via `dashboard/single_page.py`; elle réutilise la page multipage existante et inclut les graphiques de position. Elle ne supprime ni ne remplace les six pages détaillées. Un clone sans Gold construit affiche un message de base manquante; les données de modèle nécessitent les CSV Bronze fournis par le paquet local décrit dans le README.
 
 ## Objectif
 
@@ -20,10 +20,10 @@ Permettre à l'équipe de comprendre les résultats des benchmarks, de filtrer l
 
 - Source analytique : tables Gold dans `data/gold/benchmark.duckdb`, construites par dbt avec le lignage `staging → intermediate → marts`.
 - Champs nécessaires : `question_id`, catégorie, difficulté, type, modèle, prompt, réponse, exactitude, validité du format, temps de réponse, erreur et date d'évaluation.
-- Pour expliquer une question, la table analytique devra pouvoir retrouver son texte et ses choix dans Silver, sans exposer la bonne réponse dans le prompt historique envoyé au modèle.
+- Pour expliquer une question, Gold contient le texte, les réponses et les choix nettoyés depuis l'OBT Silver, sans exposer la bonne réponse dans le prompt historique envoyé au modèle.
 - Le dashboard doit lire les tables Gold et ne doit pas utiliser directement les Parquet Silver comme source normale.
 - Les requêtes doivent être en lecture seule. Les agrégations sont à effectuer dans DuckDB/dbt lorsque Gold sera disponible, pour limiter les copies en mémoire dans WSL (limite connue : 3,7 Gio).
-- L'inventaire vérifié des tables, colonnes, périmètres, volumes et rattachements aux pages est maintenu dans [`../GOLD_INVENTORY.md`](../GOLD_INVENTORY.md). Il décrit la couche réellement validée au 26 novembre 2026; le présent document réunit la spécification fonctionnelle et l'état des fonctionnalités implémentées.
+- L'inventaire vérifié des tables Gold, volumes et champs principaux est maintenu dans [`../ARCHITECTURE.md`](../ARCHITECTURE.md). Le présent document porte sur les spécifications techniques, métier et fonctionnelles du dashboard.
 
 ## Indicateurs globaux
 

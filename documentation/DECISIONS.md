@@ -4,29 +4,39 @@ Ce registre explique les choix qui influencent les données et leur interprétat
 
 ### Distribuer Silver avec contrôle de licence
 
-Les questions OpenTDB sont attribuées et identifiées sous CC BY-SA 4.0. Le fichier Gemma 3 provient d'une inférence locale Ollama; les conditions Gemma 3 précisent que Google ne revendique pas les sorties, tout en laissant leur usage sous la responsabilité de l'utilisateur. Il est donc distribué avec l'attribution OpenTDB. Les cinq autres fichiers de réponses IA ont été produits via le serveur d'inférence fourni par le professeur; les documents du projet ne précisent pas les termes de redistribution de ce service ni ne contiennent d'autorisation écrite. Ces cinq fichiers restent dans un paquet local ignoré, avec manifeste de tailles et SHA-256. Une autorisation documentée est requise avant leur publication. Conséquence : un clone public nécessite un transfert séparé des cinq réponses distantes pour reconstruire Gold, les statistiques et le dashboard sans nouveaux benchmarks.
+Les questions OpenTDB sont attribuées et identifiées sous CC BY-SA 4.0. Gemma 3 provient d'une inférence locale Ollama; Gemma 4 et les expériences proviennent du serveur d'inférence du professeur, dont les conditions de redistribution ne sont pas établies. L'OBT rassemble ces résultats, donc `answers.csv`, `answers.parquet` et l'archive de reconstruction restent ignorés par Git. Le paquet local `obt-reconstruction-v1.zip` est préparé pour le transfert de travail demandé au professeur, avec manifeste, sommes SHA-256 et notice. Il ne doit pas être publié sans vérification des droits. Conséquence : un clone public a besoin de ce transfert local pour reconstruire les résultats sans nouveau benchmark.
 
-Le contenu de données du paquet comprend uniquement les sept sources nécessaires, avec un manifeste, des sommes SHA-256 et une notice d'attribution; il exclut sauvegardes, checkpoints, jetons, photographies Gold et DuckDB. Ses empreintes sont contrôlées avant extraction. Les données OpenTDB ne peuvent être présentées comme l'intégralité du catalogue : la collecte a atteint l'épuisement du jeton, mais les compteurs globaux annoncés avant et après la collecte n'ont pas été archivés.
+Le paquet actuel contient les deux CSV Bronze nécessaires à l'OBT, un manifeste, des sommes SHA-256 et une notice. Il exclut Parquet redondants, sauvegardes, jetons, photographies Gold et DuckDB. Ses empreintes sont contrôlées avant reconstruction. Les données OpenTDB ne peuvent être présentées comme l'intégralité du catalogue : la collecte a atteint l'épuisement du jeton, mais les compteurs globaux annoncés avant et après n'ont pas été archivés.
 
 ## Données et architecture
 
 ### Séparer Bronze, Silver et Gold
 
-- Bronze conserve la collecte OpenTDB en CSV afin de garder une copie lisible des données reçues.
-- Silver conserve les questions nettoyées et les réponses de benchmark en Parquet ZSTD.
+- Bronze conserve les questions OpenTDB en CSV et les réponses reconstruites en CSV.
+- Silver conserve une table dénormalisée OBT en Parquet ZSTD, une ligne par évaluation.
 - Gold contient les tables analytiques DuckDB produites par dbt.
 
-Cette séparation permet d'analyser les résultats sans écraser la source ni les réponses déjà générées.
+La reconstruction de l'OBT depuis les deux CSV évite les jointures répétées dans dbt. En contrepartie, les dimensions de question sont répétées pour chaque réponse; les questions doivent être dédupliquées par `question_id` pour mesurer la population du corpus.
 
-### Analyser des photographies immuables
+### Reconstruire les réponses Bronze depuis Silver
 
-Le benchmark peut réécrire atomiquement un fichier de réponses pendant qu'il tourne. Le script `dbt_project/scripts/snapshot_sources.py` copie donc les sources Silver dans `data/gold/source_snapshots/`; un manifeste conserve leur empreinte SHA-256. dbt ne lit que ces copies. Cela évite un mélange de versions pendant une reconstruction et n'interrompt pas Gemma 3.
+Le 26 novembre 2026, `data/bronze/answers.csv` a été produit depuis les six Parquet courants explicitement listés dans `src/build_bronze_answers.py` : Gemma 3, Gemma 4 principal et les quatre stratégies de `prompt-study-500-v1`. Les fichiers `.before-*`, les photographies Gold et le fichier d'échantillonnage ne sont pas des sources de réponses. Le périmètre est donc de 10 598 lignes principales et 2 000 lignes expérimentales.
 
-La recherche des réponses distantes exclut les fichiers `.before-*`, qui sont des sauvegardes d'anciennes exécutions. Après la fin d'un benchmark, refaire la photographie avant de reconstruire Gold.
+Ce fichier est une reconstruction des enregistrements conservés; il ne reproduit pas l'enveloppe HTTP originale. Les réponses historiques `ai_answer` sont recopiées sans transformation dans `response_raw`. Les colonnes originales sont conservées, et les deux périmètres sont marqués par `evaluation_scope`. Les données absentes (par exemple les paramètres de génération historiques ou l'interprétation stockée pour les deux benchmarks principaux) restent vides. La source ne contient aucun champ explicite de fournisseur; `inference_provider` est une annotation de provenance déterminée depuis les chemins et la documentation du projet, et non une valeur retournée avec chaque réponse.
+
+Dans les deux Parquet principaux, `generation_parameters`, `prompt_tokens`, `total_tokens`, `letter_valid` et `interpreted_answer` ne sont pas enregistrés. Les colonnes `completion_tokens`, `reasoning_tokens` et `finish_reason` sont présentes mais sans valeur pour Gemma 3; le Parquet Gemma 4 principal contient ses valeurs de tokens et son `finish_reason`. `prompt_text`, `evaluated_at`, le temps, l'exactitude, la conformité du format, `ai_answer` et les champs disponibles sont conservés. La sortie ne prétend pas récupérer les en-têtes ou le corps HTTP complet.
+
+Le script valide les effectifs et l'unicité à la granularité périmètre, expérience, question, modèle, prompt et version, puis publie le CSV par remplacement atomique. Les colonnes complexes futures sont sérialisées en JSON compact; les champs JSON déjà enregistrés comme texte restent tels quels. Le CSV n'est pas ajouté aux exceptions Git autorisant le suivi des données, car les conditions de redistribution des réponses distantes ne sont pas établies.
+
+### Construire une source analytique unique
+
+`src/build_silver_obt.py` réutilise le nettoyage et les `question_id` stables de `src/clean_questions.py`, puis associe chaque ligne de `answers.csv` à sa question Bronze. Il vérifie 5 299 questions, 12 598 évaluations, l'unicité de la clé d'évaluation et la compression ZSTD avant de publier le Parquet par remplacement atomique. La source dbt lit directement cette OBT; les snapshots dans Gold sont supprimés après validation.
+
+Les anciens Parquet de questions et réponses et les snapshots Gold sont conservés hors du dépôt dans `/home/doria/backups/trivial-pursuit-benchmark/data/archive/pre-obt-20261126/` avec leurs empreintes. Ils restent disponibles comme archive, mais ne sont plus des sources analytiques.
 
 ### Utiliser DuckDB et dbt
 
-DuckDB fournit un fichier analytique persistant, adapté à l'environnement local et aux Parquet. dbt rend les transformations lisibles, ordonnées et contrôlables par lignage : sources → staging → intermediate → marts. Les modèles sont matérialisés en tables afin de figer le résultat de la photographie. La configuration limite DuckDB à un thread et à 1 Gio de mémoire pour respecter la mémoire limitée de WSL.
+DuckDB fournit un fichier analytique persistant, adapté à l'environnement local et au Parquet. dbt rend les transformations lisibles, ordonnées et contrôlables par lignage : sources → staging → intermediate → marts. Les modèles sont matérialisés en tables. La configuration limite DuckDB à un thread et à 1 Gio de mémoire pour respecter la mémoire limitée de WSL.
 
 Les dépendances analytiques sont limitées à DuckDB 1.4.x, dbt Core 1.11.x et dbt-duckdb 1.11.x, compatibles avec Python 3.13 dans l'environnement `.venv` du projet.
 
@@ -38,13 +48,13 @@ Le prompt `letter_choice_v1` demande une seule lettre, en anglais, sans explicat
 
 ### Séparer les résultats et les conditions d'exécution
 
-Ollama et `gemma3:1b` restent dans `data/silver/ai_responses.parquet`. Chaque couple de modèle distant et prompt conserve son propre fichier sous `data/silver/remote_responses/`. L'identifiant logique associe question, modèle et prompt; ainsi les résultats d'un modèle ne sont ni confondus avec ceux d'un autre, ni repris par erreur.
+Les résultats historiques d'Ollama et des modèles distants sont maintenant réunis dans l'OBT Silver, avec une ligne par question, modèle et prompt. Les Parquet séparés de reprise ont été archivés. Les runners existants peuvent toujours produire des fichiers de travail séparés; dbt ne les lit pas directement et l'OBT doit être reconstruite depuis Bronze pour intégrer une nouvelle évaluation.
 
 Les lignes de staging conservent le fournisseur, le runtime, le prompt, la concurrence et les paramètres disponibles. Pour le benchmark distant fini, le runtime est LM Studio, la concurrence est 2 et le thinking est désactivé par `reasoning_effort=none` et `chat_template_kwargs.enable_thinking=false`.
 
 ### Sauvegarder progressivement et reprendre sans doublons
 
-Le benchmark écrit les réponses par points de contrôle et remplace le Parquet de façon atomique. Une reprise ignore les évaluations réussies pour la même question, le même modèle et le même prompt; les erreurs techniques peuvent être retentées. Les modèles dbt conservent une ligne par question, modèle et prompt. Les questions encore sans réponse ne sont pas des mauvaises réponses : elles ne figurent pas dans l'intermediate et réduisent seulement le taux de couverture du dataset.
+Le benchmark écrit ses résultats de travail par points de contrôle et peut reprendre les évaluations déjà réussies pour la même question, le même modèle et le même prompt; les erreurs techniques peuvent être retentées. L'OBT analytique conserve une ligne par évaluation complète. Les questions sans réponse ne sont pas des mauvaises réponses : elles ne sont pas ajoutées à l'intermediate et réduisent seulement le taux de couverture.
 
 ### Définir les indicateurs
 
@@ -144,3 +154,6 @@ La lettre sélectionnée est conservée uniquement si les colonnes de validation
 Les positions sont descriptives : l'ordre a été généré de manière déterministe depuis l'identifiant de question et le prompt, et la comparaison par position ne neutralise pas les différences de contenu entre groupes. Le dashboard affiche les effectifs, sépare `multiple` et `boolean`, et conserve les formats invalides à part. La baseline aléatoire `1/k` et son écart sont disponibles dans les marts par catégorie, difficulté et type; ce n'est pas un test statistique contre le hasard.
 
 Les boxplots de latence utilisent les mesures individuelles existantes, sans couper les extrêmes. L'échelle logarithmique est facultative; elle ne s'affiche correctement que pour des valeurs strictement positives. La latence demeure une mesure client dépendante du réseau, du runtime, de la concurrence et de la machine.
+# Dossiers dbt limités aux trois étapes de transformation — 26 novembre 2026
+
+Les fichiers des expériences sont rangés dans les mêmes dossiers `staging/`, `intermediate/` et `marts/` que les autres modèles, et le dossier `experimental/` est supprimé une fois vide. Cette organisation conserve un lignage dbt simple sans perdre les analyses ni leurs tests. Les noms explicites, les tags `benchmark_principal` / `experimentation`, la colonne de périmètre des analyses partagées et la variable `enable_experimental_models` gardent la distinction fonctionnelle. Les schémas Gold `experimental_*` sont conservés pour assurer la compatibilité avec les analyses statistiques et le dashboard existants.

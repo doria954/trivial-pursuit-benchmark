@@ -15,7 +15,7 @@ import pandas as pd
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-SOURCE_FILE = PROJECT_ROOT / "data" / "silver" / "questions_clean.parquet"
+SOURCE_FILE = PROJECT_ROOT / "data" / "silver" / "answers.parquet"
 EXPERIMENTS_DIR = PROJECT_ROOT / "data" / "silver" / "experiments"
 STRATA_COLUMNS = ("category", "difficulty", "question_type")
 SAMPLE_SIZE = 500
@@ -41,6 +41,19 @@ def file_sha256(path: Path) -> str:
         while chunk := source.read(4 * 1024 * 1024):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def load_question_population() -> pd.DataFrame:
+    """Extrait une ligne question par identifiant depuis la Silver OBT."""
+    obt = pd.read_parquet(SOURCE_FILE)
+    required = {"question_id", "category", "difficulty", "type"}
+    missing = sorted(required - set(obt.columns))
+    if missing:
+        raise ValueError("Colonnes absentes de l'OBT Silver : " + ", ".join(missing))
+    questions = obt[["question_id", "category", "difficulty", "type"]].drop_duplicates()
+    if questions["question_id"].duplicated().any():
+        raise ValueError("Les métadonnées d'une question diffèrent entre ses évaluations.")
+    return questions.reset_index(drop=True)
 
 
 def stratum_id(values: tuple[str, str, str]) -> str:
@@ -270,7 +283,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
-    source = pd.read_parquet(SOURCE_FILE)
+    source = load_question_population()
     source_hash = file_sha256(SOURCE_FILE)
     sample_a, manifest = build_sample(
         source, args.experiment_id, SAMPLE_SIZE, args.seed, source_hash

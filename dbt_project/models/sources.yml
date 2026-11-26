@@ -1,49 +1,30 @@
 version: 2
 
 sources:
-  - name: silver_snapshot
-    description: Copies cohérentes et locales des fichiers Silver utilisés pour un build dbt.
-    schema: silver_snapshot
+  - name: silver_obt
+    description: Table Silver dénormalisée des questions et évaluations, construite depuis Bronze.
+    schema: silver_obt
     tables:
-      - name: questions
-        description: Questions Silver, copiées sans transformation.
+      - name: answers
+        description: Une ligne par évaluation, avec la question et ses métadonnées répétées.
         meta:
-          external_location: "read_parquet('data/gold/source_snapshots/questions_clean.parquet')"
+          external_location: "read_parquet('data/silver/answers.parquet')"
         columns:
           - name: question_id
-            description: Identifiant stable d'une question.
+            data_tests: [not_null]
+          - name: evaluation_scope
             data_tests:
               - not_null
-              - unique
-      - name: ai_responses_local
-        description: Photographie des réponses Ollama au début du build.
-        meta:
-          external_location: "read_parquet('data/gold/source_snapshots/ai_responses_local.parquet')"
-        columns:
-          - name: question_id
-            data_tests:
-              - not_null
+              - accepted_values:
+                  arguments:
+                    values: [benchmark_principal, experimentation]
+          - name: response_raw
+            data_tests: [not_null]
+          - name: ai_correct
+            data_tests: [not_null]
+          - name: format_valid
+            data_tests: [not_null]
           - name: model_name
-            data_tests:
-              - not_null
+            data_tests: [not_null]
           - name: prompt_id
-            data_tests:
-              - not_null
-      - name: ai_responses_remote
-        description: Fichier courant Gemma-4-12b; les sauvegardes ne sont jamais lues.
-        meta:
-          external_location: "read_parquet('data/gold/source_snapshots/ai_responses_gemma4.parquet')"
-        columns:
-          - name: question_id
-            data_tests:
-              - not_null
-          - name: model_name
-            data_tests:
-              - not_null
-          - name: prompt_id
-            data_tests:
-              - not_null
-      - name: experimental_responses
-        description: Résultats expérimentaux copiés depuis Silver après une expérience.
-        meta:
-          external_location: "read_parquet('data/gold/source_snapshots/experiments/*.parquet', union_by_name = true)"
+            data_tests: [not_null]
