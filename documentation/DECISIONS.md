@@ -32,7 +32,7 @@ Le script valide les effectifs et l'unicité à la granularité périmètre, exp
 
 `src/build_silver_obt.py` réutilise le nettoyage et les `question_id` stables de `src/clean_questions.py`, puis associe chaque ligne de `answers.csv` à sa question Bronze. Il vérifie 5 299 questions, 12 598 évaluations, l'unicité de la clé d'évaluation et la compression ZSTD avant de publier le Parquet par remplacement atomique. La source dbt lit directement cette OBT; les snapshots dans Gold sont supprimés après validation.
 
-Les anciens Parquet de questions et réponses et les snapshots Gold sont conservés hors du dépôt dans `/home/doria/backups/trivial-pursuit-benchmark/data/archive/pre-obt-20261126/` avec leurs empreintes. Ils restent disponibles comme archive, mais ne sont plus des sources analytiques.
+Les anciens Parquet de questions et réponses et les snapshots Gold sont conservés hors du dépôt dans `$TRIVIAL_PURSUIT_BACKUP_DIR/data/archive/pre-obt-20261126/` avec leurs empreintes. Ils restent disponibles comme archive, mais ne sont plus des sources analytiques.
 
 ### Utiliser DuckDB et dbt
 
